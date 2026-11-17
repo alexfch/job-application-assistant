@@ -1,0 +1,6 @@
+{
+  "name": "job-application-assistant",
+  "version": "0.3.0",
+  "description": "Takes job-posting links, screens the company and the role against your preferences, identifies the likely hiring manager, and tailors your CV until a hiring-manager persona would invite you to interview.",
+  "keywords": ["job-search", "cv", "resume", "hiring-manager", "career"]
+}

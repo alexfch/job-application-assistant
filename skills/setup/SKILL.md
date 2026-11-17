@@ -1,0 +1,64 @@
+---
+name: setup
+description: "One-time setup of the job-application workspace in the user's project folder: interview the user for preferences and save config.yaml, add the experience-collection template, explain how to provide the base CV (file name must end with base-cv), and sign in to the job sites in the configured browser. Use when the user asks to 'set up the job application assistant', 'configure my job search', 'update my preferences', 'add a job site login', 'my LinkedIn session expired', or when process-job-postings finds no valid config.yaml."
+---
+
+# Setup
+
+Run once before any job processing. Build the workspace in the **project folder** (the folder connected to this session is the workspace root) and write `config.yaml` from what the user tells you. Keep the conversation in plain language; do not show file paths, schema fields or commands unless asked. Ask only what cannot be defaulted, and show the filled-in result for confirmation instead of interrogating field by field.
+
+If `config.yaml` already exists, ask what to change (preferences, sites and logins, default persona and personas mapping) and edit only that part.
+
+## 1. Workspace
+
+1. Use the project folder as the root. If this session cannot read and write it, request access (or ask the user to add the folder in the desktop app) before continuing.
+2. Copy the contents of `references/workspace-template/` into the root, keeping its structure. Never overwrite an existing file without asking. The template contains:
+   - `config-template.yaml`: becomes `config.yaml` (step 2);
+   - `experience-collection.md`: copied as is. It is a guided template for the user to fill in themselves (step 3);
+   - `tailoring-rules.md`: the rules the `cv-tailor` agent follows when it writes and lays out the CV (how bullets are written, page limit, fonts and layout that must not change, how to cut). These are defaults: **tell the user to read it and adjust it to their CV** (step 3);
+   - `handoff-template.md`, `tracker.csv`, `.gitignore`, `README.md`.
+3. Copy `${CLAUDE_PLUGIN_ROOT}/schemas/config.schema.json` next to the config as `config.schema.json` (the first line of the template points editors at it). If the variable is not expanded, locate the file with Glob.
+
+Built-in personas live in the plugin. Create a workspace `personas/` folder only if the user defines their own persona (step 2, question 5).
+
+## 2. Preferences interview -> `config.yaml`
+
+Rename `config-template.yaml` to `config.yaml` and fill it from the user's answers. Ask in short groups (at most four questions per AskUserQuestion call); use free text where the answer is a list or a number. Pre-fill defaults from the template.
+
+1. **Candidate:** name, current title, location, contact details, years of experience by function, work authorization.
+2. **Role:** target titles, seniority levels, work mode, allowed countries and cities, onsite days, compensation floor and target with currency.
+3. **Company:** size range, preferred stages, Glassdoor thresholds, red flags that should close a job (layoffs window, runway, leadership churn, custom), blocklist and dream companies, org-structure notes.
+4. **Strictness:** which criteria are only soft flags (`screening.soft_filters`). Explain in two sentences: a miss on a job criterion closes the job unless it is soft; for companies, a clean result continues automatically, while red flags or uncertainty are always put to the user, who decides. Blocklisted companies are skipped without asking.
+5. **Default hiring manager persona** (`personas.default_id`): the persona used whenever the hiring manager cannot be identified.
+   - List the personas available in the plugin by reading the frontmatter of each file in `${CLAUDE_PLUGIN_ROOT}/personas/` (skip names starting with `_`): id, display name, status (`calibrated` or `draft`) and one line on who they are. Offer them as choices together with a final option **"I'll define my own persona"** (the user can also type anything via Other). If there are more personas than the question can hold, list them in text and ask for an id.
+   - **Built-in chosen:** set `personas.default_id` to its id.
+   - **Own persona chosen:** ask for a short id (lowercase, hyphens, for example `director-of-engineering`). Create `<root>/personas/` if needed and copy `${CLAUDE_PLUGIN_ROOT}/personas/_persona-template.md` to `<root>/personas/<id>.md`, setting `id` and `display_name` in its frontmatter. Set `personas.default_id` to that id. Tell the user to open the file and complete every section from the hiring manager's point of view (the template explains each), and then delete the `TEMPLATE:` comment line. Until they do, the pipeline will refuse to run. Do not fill the persona in for them.
+   - Then ask whether they also want a size-based fallback (for example a CTO persona under 100 employees), and fill `personas.size_fallback` if so.
+6. **Background:** current function, target function, and 2-3 honest sentences on why the switch is credible. Never write this for the user.
+7. **CV rules:** output formats, headline policy (only the headline under the name may change, never employment titles), maximum review rounds.
+
+Validate: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/validate_config.py <root>/config.yaml`. Fix each reported path with the user and rerun until it prints `config OK`.
+
+## 3. Base CV, experience collection and tailoring rules (the user provides or checks all three)
+
+You do **not** create the base CV or write the experience entries. Ask the user to do it, and explain:
+
+- **Base CV:** a Word file (`.docx`) saved in the project folder root. The name can start with anything but must **end with `base-cv`**, for example `Jane Doe. Engineering Manager-base-cv.docx`. There must be exactly one such file. The pipeline finds it by that ending, never edits it, and works on a copy per job. For `.pages` or `.pdf`, ask the user to export to Word first.
+- **Experience collection:** `experience-collection.md` is a template with the entry format, prompts and an example. Explain that it is the only source of facts, besides the base CV, that the tailor may use, so the more real, specific accomplishments they add (with their real numbers), the stronger and more honest the tailored CVs will be. Tell them it can be filled in now or later, and that only they edit it: the plugin reads it but never writes to it. Facts they give in chat during a run are saved in that posting's `user-answers.md`, not added to the collection.
+- **Tailoring rules:** `tailoring-rules.md` was copied into the workspace with **default** rules (how bullets are written as value propositions, 2-page limit, fonts, layout and structure that must never change, how to cut bullets to fit). Tell the user plainly that these are only defaults and that they must read the file and update it to match their CV and preferences, because the `cv-tailor` agent follows it on every draft. Explain that the tailor shortens or removes the least relevant bullets to fit, and never changes fonts, spacing or structure. Only the user edits this file.
+
+Check whether the base CV is in place. If it is not yet, say so and continue; the first run will stop and remind them. If it is there, you may pre-fill `candidate` fields in the config from it, confirming each with the user.
+
+## 4. Browser sign-in
+
+State once: automated browsing can breach a site's terms and may get an account restricted; the plugin is read-only and paced, but the risk is the user's to accept. The browser profile holds live sign-in cookies, so keep it out of git and cloud sync.
+
+- **Provider `playwright`:** confirm `npx` exists (`which npx`; ask the user to install Node if not) and that the `job-browser` tools are available (search with ToolSearch). The browser runs **visibly** with one persistent profile in `<workspace>/.browser-profile/` (hidden name, git-ignored). That single profile keeps the sign-ins for all sites at once, and the browser saves renewed cookies into it by itself, so there is no session file to export. A login stays valid until the site expires it, and then the plugin asks the user to sign in again. For each entry in `browser.sites` with `requires_login`, open its `login_url` in the visible browser and ask the user to sign in themselves, including two-factor prompts. **Never ask for or type a password.** After they confirm, verify by loading a signed-in page and checking for `logged_in_marker` or the absence of a login wall. Finally check that `<workspace>/.browser-profile/` now exists; if it does not, the plugin's `.mcp.json` path did not resolve to the workspace, so tell the user where the profile actually went and do not continue until it is inside the workspace or the user accepts the location. Confirm `.browser-profile/` is in the workspace `.gitignore`.
+- **Providers `claude-in-chrome` / `built-in-browser`:** these reuse a browser the user is already signed into. Confirm the sign-in on each site there and verify the same way.
+- To add a site later, append it to `browser.sites` (id, domain, login_url) and sign in again.
+
+## 5. Finish
+
+1. Offer `git init` in the workspace so changes are tracked; do it only if the user agrees.
+2. Write `.setup.json` with the date and plugin version.
+3. Tell the user, briefly, what was set up and what they still need to provide or check (base CV, experience entries, and **`tailoring-rules.md`: the defaults, such as a 2-page limit, are only a starting point, so they must check and update them**), and that they can then paste job links to start. Mention that `director-of-engineering`, `cto` and `pmo-director` are draft personas that they should calibrate against real feedback. If the user chose their own persona and has not completed the file, say plainly that it must be completed before the first run.

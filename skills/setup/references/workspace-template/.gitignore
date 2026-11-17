@@ -1,0 +1,6 @@
+# Never commit sign-in material or machine state
+.sessions/
+*.storage-state.json
+.browser-profile/
+.pipeline/
+.DS_Store

@@ -1,0 +1,102 @@
+# yaml-language-server: $schema=./config.schema.json
+# job-application-assistant workspace config.
+# The setup skill fills this in by interview. Edit freely; re-validate with:
+#   python3 <plugin>/scripts/validate_config.py config.yaml
+# Job preferences are HARD filters (a miss closes the job) unless the criterion id is listed in screening.soft_filters.
+# Company findings never close a job on their own: a clean company continues automatically, red flags or uncertainty are put to you.
+
+schema_version: 1
+
+candidate:
+  full_name: "<Your Name>"
+  email: ""
+  phone: ""
+  location: { city: "", region: "", country: "" }
+  linkedin_url: ""
+  current_title: "Director, QA & Release Management"
+  years_experience: { qa: 0, release_management: 0, people_management: 0 }
+  background:
+    current_function: qa-release-management
+    target_function: engineering-management
+    transition_narrative: ""      # 2-3 honest sentences. Never invented.
+  work_authorization: []          # e.g. [{ country: Canada, status: citizen }]
+
+preferences:
+  target_titles: ["Engineering Manager", "Senior Engineering Manager"]
+  exclude_title_keywords: ["intern", "junior"]
+  seniority_levels: [manager, senior-manager]
+  work_mode: [remote, hybrid]
+  locations:
+    allowed_countries: []
+    allowed_cities: []
+    max_onsite_days_per_week: 3
+    open_to_relocation: false
+  compensation:
+    currency: CAD
+    period: year
+    base_min: 0
+    base_target: 0
+    on_missing: flag
+  employment_types: [full-time]
+  team:
+    min_reports_to_level: director
+    hands_on_coding_expectation: any
+  industries: { preferred: [], avoid: [] }
+  tech_stack: { preferred: [], avoid: [] }
+  must_haves: []
+  deal_breakers: []
+
+companies:
+  size: { min_employees: 50, max_employees: 5000, on_missing: flag }
+  stages: []                      # empty = any
+  glassdoor: { min_rating: 3.5, min_review_count: 20, min_recommend_pct: 60, on_missing: flag }
+  org_structure: { notes: "" }
+  red_flags:
+    layoffs_within_months: 12
+    funding_runway_concern: true
+    engineering_leadership_churn: true
+    repeated_reposting: true
+    custom: []
+  blocklist: []
+  target_list: []
+  cache_days: 30
+
+screening:
+  soft_filters: [glassdoor, tech_stack]
+  on_missing_data: flag
+
+personas:
+  default_id: vp-of-engineering   # default hiring manager persona: a plugin persona id, or your own file in personas/
+  overrides: []                   # e.g. [{ title_regex: "(?i)head of qa", persona_id: vp-of-engineering }]
+  size_fallback:                  # only used when the hiring manager's title is unknown
+    - { max_employees: 100, persona_id: cto }
+    - { max_employees: 100000, persona_id: vp-of-engineering }
+  disc_min_confidence: low
+
+cv:                              # the base CV is auto-detected: the one file in this folder named *base-cv.docx
+  experience_collection_path: experience-collection.md
+  filename_pattern: "{candidate}. {position}"
+  output_formats: [docx, pdf]
+  max_rounds: 3
+  language: en
+  headline_policy: match_posting
+  protected_sections: [Education]
+  require_confirmation_for_new_claims: true
+
+browser:
+  provider: playwright            # playwright | claude-in-chrome | built-in-browser
+  playwright_profile_dir: ".browser-profile"   # inside the workspace; hidden name, git-ignored; holds live logins
+  sites:
+    - { id: linkedin,  name: LinkedIn,  domain: linkedin.com,  login_url: "https://www.linkedin.com/login",  requires_login: true }
+    - { id: glassdoor, name: Glassdoor, domain: glassdoor.com, login_url: "https://www.glassdoor.com/profile/login_input.htm", requires_login: true }
+  pacing: { min_seconds_between_pages: 3, max_pages_per_job: 15 }
+  on_captcha_or_login_wall: ask_user
+
+pipeline:
+  concurrency: { browser: 1, llm: 4 }
+  approval_mode: batch
+  max_jobs_per_run: 10
+  duplicate_window_days: 60       # same posting processed within this many days = already processed, skipped
+
+tracking:
+  tracker_file: tracker.csv

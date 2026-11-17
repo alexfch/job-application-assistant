@@ -1,0 +1,752 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://job-application-assistant.local/config.schema.json",
+  "title": "job-application-assistant workspace config",
+  "description": "Validates config.yaml in the user's job-application workspace. Job preferences are HARD filters (a miss closes the job) unless the criterion id is listed in screening.soft_filters. Company findings never close a job by themselves: a clean company continues automatically, a company with red flags or uncertainty is put to the user (except blocklisted companies, which are skipped).",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "candidate",
+    "preferences",
+    "cv",
+    "browser"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "onMissing": {
+      "description": "What to do when the posting/company does not provide the data needed to evaluate a criterion. 'flag' = continue but surface in the report (default).",
+      "enum": [
+        "flag",
+        "fail",
+        "pass"
+      ],
+      "default": "flag"
+    },
+    "stringList": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "seniority": {
+      "enum": [
+        "ic",
+        "lead",
+        "manager",
+        "senior-manager",
+        "director",
+        "senior-director",
+        "vp",
+        "c-level"
+      ]
+    }
+  },
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "candidate": {
+      "description": "Who you are. Used for CV file naming and for persona fear checks (e.g. function-switcher risk).",
+      "type": "object",
+      "required": [
+        "full_name",
+        "current_title"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "full_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "email": {
+          "type": "string"
+        },
+        "phone": {
+          "type": "string"
+        },
+        "location": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "city": {
+              "type": "string"
+            },
+            "region": {
+              "type": "string"
+            },
+            "country": {
+              "type": "string"
+            }
+          }
+        },
+        "linkedin_url": {
+          "type": "string"
+        },
+        "portfolio_url": {
+          "type": "string"
+        },
+        "languages": {
+          "$ref": "#/$defs/stringList"
+        },
+        "current_title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "years_experience": {
+          "type": "object",
+          "description": "Years by function. Keys are free-form, e.g. qa, release_management, people_management.",
+          "additionalProperties": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "background": {
+          "type": "object",
+          "description": "Career-switch context. Personas use this to decide which 'adjacent function' fears to apply.",
+          "additionalProperties": false,
+          "properties": {
+            "current_function": {
+              "type": "string",
+              "examples": [
+                "qa-release-management"
+              ]
+            },
+            "target_function": {
+              "type": "string",
+              "examples": [
+                "engineering-management"
+              ]
+            },
+            "transition_narrative": {
+              "type": "string",
+              "description": "2-3 honest sentences on why the switch is credible. Never invented."
+            }
+          }
+        },
+        "work_authorization": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "country",
+              "status"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "country": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "examples": [
+                  "citizen",
+                  "permanent-resident",
+                  "needs-sponsorship"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "preferences": {
+      "description": "Role-level preferences evaluated by the job-screener.",
+      "type": "object",
+      "required": [
+        "target_titles",
+        "seniority_levels",
+        "work_mode"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "target_titles": {
+          "$ref": "#/$defs/stringList",
+          "minItems": 1,
+          "description": "Titles you want, e.g. Engineering Manager, Senior Engineering Manager."
+        },
+        "exclude_title_keywords": {
+          "$ref": "#/$defs/stringList",
+          "description": "Case-insensitive keywords that disqualify a title, e.g. intern, contract."
+        },
+        "seniority_levels": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/seniority"
+          },
+          "uniqueItems": true
+        },
+        "work_mode": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "enum": [
+              "remote",
+              "hybrid",
+              "onsite"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "locations": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "allowed_countries": {
+              "$ref": "#/$defs/stringList"
+            },
+            "allowed_cities": {
+              "$ref": "#/$defs/stringList"
+            },
+            "max_onsite_days_per_week": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            "open_to_relocation": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        },
+        "compensation": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "currency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "period": {
+              "enum": [
+                "year",
+                "month",
+                "hour"
+              ],
+              "default": "year"
+            },
+            "base_min": {
+              "type": "number",
+              "minimum": 0,
+              "description": "A posted range whose maximum is below this = fail."
+            },
+            "base_target": {
+              "type": "number",
+              "minimum": 0
+            },
+            "on_missing": {
+              "$ref": "#/$defs/onMissing"
+            }
+          }
+        },
+        "employment_types": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "full-time",
+              "part-time",
+              "contract",
+              "fixed-term"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "team": {
+          "type": "object",
+          "description": "Role-specific shape.",
+          "additionalProperties": false,
+          "properties": {
+            "min_direct_reports": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "max_direct_reports": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "min_reports_to_level": {
+              "$ref": "#/$defs/seniority",
+              "description": "Lowest acceptable level of your future manager."
+            },
+            "hands_on_coding_expectation": {
+              "enum": [
+                "none",
+                "light",
+                "significant",
+                "any"
+              ],
+              "default": "any"
+            }
+          }
+        },
+        "industries": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "preferred": {
+              "$ref": "#/$defs/stringList"
+            },
+            "avoid": {
+              "$ref": "#/$defs/stringList"
+            }
+          }
+        },
+        "tech_stack": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "preferred": {
+              "$ref": "#/$defs/stringList"
+            },
+            "avoid": {
+              "$ref": "#/$defs/stringList"
+            }
+          }
+        },
+        "must_haves": {
+          "$ref": "#/$defs/stringList",
+          "description": "Free-text rules the posting must satisfy. The job-screener interprets them."
+        },
+        "deal_breakers": {
+          "$ref": "#/$defs/stringList",
+          "description": "Free-text rules that close the job on sight."
+        }
+      }
+    },
+    "companies": {
+      "description": "Company-level preferences evaluated by the company-screener.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "size": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "min_employees": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max_employees": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "on_missing": {
+              "$ref": "#/$defs/onMissing"
+            }
+          }
+        },
+        "stages": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "pre-seed-seed",
+              "series-a",
+              "series-b",
+              "series-c-plus",
+              "growth-late-stage",
+              "public",
+              "private-profitable",
+              "enterprise",
+              "government",
+              "non-profit"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "glassdoor": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "min_rating": {
+              "type": "number",
+              "minimum": 1,
+              "maximum": 5
+            },
+            "min_review_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Ratings from fewer reviews are treated as 'missing'."
+            },
+            "min_recommend_pct": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "min_ceo_approval_pct": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 100
+            },
+            "on_missing": {
+              "$ref": "#/$defs/onMissing"
+            }
+          }
+        },
+        "org_structure": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "min_engineering_headcount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "max_engineering_headcount": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "notes": {
+              "type": "string",
+              "description": "Free text, e.g. 'wants a dedicated QA function; avoids orgs where QA reports into Support'."
+            }
+          }
+        },
+        "red_flags": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "layoffs_within_months": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Layoffs reported within this many months = red flag. 0 disables."
+            },
+            "funding_runway_concern": {
+              "type": "boolean",
+              "default": true
+            },
+            "engineering_leadership_churn": {
+              "type": "boolean",
+              "default": true
+            },
+            "repeated_reposting": {
+              "type": "boolean",
+              "default": true
+            },
+            "custom": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "description"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "description": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "severity": {
+                    "enum": [
+                      "hard",
+                      "soft"
+                    ],
+                    "default": "hard"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "blocklist": {
+          "$ref": "#/$defs/stringList",
+          "description": "Company names to skip immediately."
+        },
+        "target_list": {
+          "$ref": "#/$defs/stringList",
+          "description": "Dream companies: never closed on soft filters, always flagged."
+        },
+        "cache_days": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 30,
+          "description": "Reuse cached company research (.pipeline/company-cache) younger than this."
+        }
+      }
+    },
+    "screening": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "soft_filters": {
+          "$ref": "#/$defs/stringList",
+          "description": "Criterion ids that only flag instead of closing the job, e.g. compensation, company_size, glassdoor, tech_stack, work_mode."
+        },
+        "on_missing_data": {
+          "$ref": "#/$defs/onMissing"
+        }
+      }
+    },
+    "personas": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "default_id": {
+          "type": "string",
+          "default": "vp-of-engineering",
+          "description": "Default hiring manager persona: the id of a persona in the plugin, or of your own persona file in the workspace personas/ folder. Used whenever the hiring manager cannot be identified and no other rule applies."
+        },
+        "overrides": {
+          "type": "array",
+          "description": "First match wins; checked before persona frontmatter matching.",
+          "items": {
+            "type": "object",
+            "required": [
+              "title_regex",
+              "persona_id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "title_regex": {
+                "type": "string"
+              },
+              "persona_id": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "size_fallback": {
+          "type": "array",
+          "description": "Used only when the hiring manager title is unknown: pick persona by company headcount (first entry whose max_employees >= headcount).",
+          "items": {
+            "type": "object",
+            "required": [
+              "max_employees",
+              "persona_id"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "max_employees": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "persona_id": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "disc_min_confidence": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "default": "low",
+          "description": "Below this confidence, the reviewer uses the persona's own default_disc lens instead of the JD's DISC read."
+        }
+      },
+      "description": "Persona selection. Persona files are looked up in the workspace personas/ folder first (your own), then in the plugin."
+    },
+    "cv": {
+      "type": "object",
+      "required": [
+        "experience_collection_path"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "experience_collection_path": {
+          "type": "string",
+          "default": "experience-collection.md"
+        },
+        "filename_pattern": {
+          "type": "string",
+          "default": "{candidate}. {position}",
+          "description": "Placeholders: {candidate}, {position}, {company}."
+        },
+        "output_formats": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "docx",
+              "pdf"
+            ]
+          },
+          "minItems": 1,
+          "uniqueItems": true,
+          "default": [
+            "docx",
+            "pdf"
+          ]
+        },
+        "max_rounds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "default": 3
+        },
+        "language": {
+          "type": "string",
+          "default": "en"
+        },
+        "headline_policy": {
+          "enum": [
+            "match_posting",
+            "keep_original",
+            "ask"
+          ],
+          "default": "match_posting",
+          "description": "match_posting rewrites ONLY the headline under your name. Employment-history job titles are never changed."
+        },
+        "protected_sections": {
+          "$ref": "#/$defs/stringList",
+          "description": "Sections the tailor must not edit, e.g. Education."
+        },
+        "require_confirmation_for_new_claims": {
+          "type": "boolean",
+          "default": true,
+          "description": "Any fact not already in the base CV or experience collection must be confirmed by you first. Leave true."
+        }
+      }
+    },
+    "browser": {
+      "type": "object",
+      "required": [
+        "provider",
+        "sites"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "enum": [
+            "playwright",
+            "claude-in-chrome",
+            "built-in-browser"
+          ],
+          "description": "playwright = the plugin's job-browser MCP server with a persistent profile. The other two reuse a browser you are already signed into."
+        },
+        "playwright_profile_dir": {
+          "type": "string",
+          "default": ".browser-profile",
+          "description": "Folder inside the workspace (relative to the workspace root) where the Playwright browser profile is kept. One profile holds the sign-ins for every site at once and is updated automatically as the user signs in. Must match the --user-data-dir in the plugin's .mcp.json. The name starts with a dot and is git-ignored; it holds live login cookies, so never push or sync it."
+        },
+        "sites": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "domain",
+              "login_url"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9-]+$"
+              },
+              "name": {
+                "type": "string"
+              },
+              "domain": {
+                "type": "string",
+                "description": "Matched against posting URLs, e.g. linkedin.com."
+              },
+              "login_url": {
+                "type": "string"
+              },
+              "requires_login": {
+                "type": "boolean",
+                "default": true
+              },
+              "logged_in_marker": {
+                "type": "string",
+                "description": "Text visible only when signed in; used by pre-flight to detect an expired session."
+              }
+            }
+          }
+        },
+        "pacing": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "min_seconds_between_pages": {
+              "type": "number",
+              "minimum": 0,
+              "default": 3
+            },
+            "max_pages_per_job": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 15
+            }
+          }
+        },
+        "on_captcha_or_login_wall": {
+          "enum": [
+            "ask_user",
+            "skip_job"
+          ],
+          "default": "ask_user"
+        }
+      }
+    },
+    "pipeline": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "concurrency": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "browser": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1,
+              "default": 1,
+              "description": "Fixed at 1: every browser agent shares one browser, so concurrent navigation would corrupt each other."
+            },
+            "llm": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 8,
+              "default": 4
+            }
+          }
+        },
+        "approval_mode": {
+          "enum": [
+            "per_job",
+            "batch"
+          ],
+          "default": "batch",
+          "description": "batch = ask all pending CV questions/approvals together once screening finishes."
+        },
+        "max_jobs_per_run": {
+          "type": "integer",
+          "minimum": 1,
+          "default": 10
+        },
+        "stop_after_stage": {
+          "enum": [
+            "intake",
+            "job_screen",
+            "company",
+            "hiring_manager",
+            "profile",
+            "review"
+          ],
+          "description": "Dry-run: stop each job after this stage."
+        },
+        "duplicate_window_days": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 365,
+          "default": 60,
+          "description": "A posting with the same position and (nearly) the same description, or the same link, that was processed within this many days is counted as already processed and is not run again. Older matches are processed again in a new indexed folder, for example 'Engineering Manager 2'."
+        }
+      }
+    },
+    "tracking": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "tracker_file": {
+          "type": "string",
+          "default": "tracker.csv"
+        }
+      }
+    }
+  }
+}

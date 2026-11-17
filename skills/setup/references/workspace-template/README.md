@@ -1,0 +1,15 @@
+# Job application workspace
+
+Created by the job-application-assistant plugin. Paste job-posting links in chat to run the pipeline.
+
+| Path | What it is |
+|---|---|
+| `config.yaml` | Your preferences and settings (validated by `config.schema.json`) |
+| `<anything>base-cv.docx` | Your base CV. You provide it; the file name must end with `base-cv`, for example `Jane Doe. Engineering Manager-base-cv.docx`. Never edited by the pipeline; each job works on a copy |
+| `experience-collection.md` | Your verified facts the CV may draw on. Fill it in with real information; add to it any time. Only you edit it; the plugin only reads it |
+| `tailoring-rules.md` | How the tailor writes and lays out your CV (bullet style, page limit, what may and may not change, how to cut). Defaults only: check and update them. Only you edit it; the tailor follows it |
+| `<COMPANY>/<Position>/` | One folder per posting, created when the posting is first processed (`<Position> 2` if the name is taken). Open `handoff.md` first: status, one line per step, and once packaged the application summary. Also here: `posting.md` and `job-description.md` (the saved posting), one summary file per stage (`company-screening-summary.md`, `job-screening-summary.md`, `hiring-manager-summary.md`, `jd-profiler-summary.md`, `cv-review-summary.md`, `cv-tailoring-history.md`), `user-answers.md` and, once packaged, the tailored CV (docx, pdf). A posting already processed within `pipeline.duplicate_window_days` is skipped, not re-run |
+| `personas/` | Only exists if you defined your own persona during setup: `<id>.md` files that override or add to the plugin's personas |
+| `tracker.csv` | One row per posting: outcome and reason (including skipped ones) |
+| `.pipeline/<run>/` | Working files per run: stage artifacts, review rounds, CV drafts, cached company research. Safe to inspect; not tracked by git |
+| `handoff-template.md` | Template filled in for each handoff |
