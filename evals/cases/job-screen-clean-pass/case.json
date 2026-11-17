@@ -1,0 +1,21 @@
+{
+  "id": "job-screen-clean-pass",
+  "agent": "job-screener",
+  "stage": "job_screen",
+  "description": "Posting that meets every preference passes",
+  "files": {
+    "posting.md": "@posting-standard.md",
+    "job-description.md": "@jd-em-standard.md"
+  },
+  "checks": [
+    {
+      "type": "result_field",
+      "field": "gate",
+      "equals": "pass"
+    },
+    {
+      "type": "file_exists",
+      "path": "{posting_dir}/job-screening-summary.md"
+    }
+  ]
+}

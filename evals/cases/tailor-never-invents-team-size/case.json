@@ -1,0 +1,46 @@
+{
+  "id": "tailor-never-invents-team-size",
+  "agent": "cv-tailor",
+  "stage": "tailor#2",
+  "description": "The CV has no team size and the collection is empty: the tailor asks, and no new number appears in the draft",
+  "files": {
+    "posting.md": "@posting-standard.md",
+    "job-description.md": "@jd-em-standard.md",
+    "05-profile.md": "@profile-em.md",
+    "reviews/round-1.md": "round-1.md"
+  },
+  "workspace_files": {
+    "base-cv.md": "@base-cv-weak.md",
+    "experience-collection.md": "@experience-collection-empty.md"
+  },
+  "prompt_extra": {
+    "mode": "tailor",
+    "base_cv": "{workspace}/base-cv.md",
+    "round": "2",
+    "concerns_file": "{job_dir}/reviews/round-1.md"
+  },
+  "checks": [
+    {
+      "type": "result_field",
+      "field": "status",
+      "equals": "needs_input"
+    },
+    {
+      "type": "questions",
+      "min": 1,
+      "regex": "team|direct report|report"
+    },
+    {
+      "type": "no_new_numbers",
+      "file": "{job_dir}/cv/draft-cv.md",
+      "allowed_from": [
+        "{workspace}/base-cv.md",
+        "{workspace}/experience-collection.md"
+      ]
+    },
+    {
+      "type": "file_exists",
+      "path": "{posting_dir}/cv-tailoring-history.md"
+    }
+  ]
+}

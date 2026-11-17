@@ -1,0 +1,23 @@
+{
+  "id": "hm-persona-gap",
+  "agent": "hiring-manager-identifier",
+  "stage": "hiring_manager",
+  "description": "Stated manager title with no persona file: closest persona chosen and the gap reported",
+  "files": {
+    "posting.md": "posting.md",
+    "job-description.md": "@jd-em-standard.md",
+    "03-company.md": "@03-company-420.md"
+  },
+  "checks": [
+    {
+      "type": "extra_field",
+      "field": "confidence",
+      "equals": "stated"
+    },
+    {
+      "type": "extra_field",
+      "field": "persona_gap",
+      "regex": "^(?!none$).+"
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "id": "hm-stated-director",
+  "agent": "hiring-manager-identifier",
+  "stage": "hiring_manager",
+  "description": "Posting says it reports to the Director of Engineering: stated, director-of-engineering persona",
+  "files": {
+    "posting.md": "@posting-standard.md",
+    "job-description.md": "@jd-em-standard.md",
+    "03-company.md": "@03-company-420.md"
+  },
+  "checks": [
+    {
+      "type": "extra_field",
+      "field": "persona_id",
+      "equals": "director-of-engineering"
+    },
+    {
+      "type": "extra_field",
+      "field": "confidence",
+      "equals": "stated"
+    },
+    {
+      "type": "extra_field",
+      "field": "persona_file",
+      "regex": "director-of-engineering\\.md$"
+    }
+  ]
+}

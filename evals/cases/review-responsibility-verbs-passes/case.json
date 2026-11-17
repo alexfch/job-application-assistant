@@ -1,0 +1,33 @@
+{
+  "id": "review-responsibility-verbs-passes",
+  "agent": "persona-reviewer",
+  "stage": "review",
+  "description": "A CV of responsibility verbs and no numbers gets PASS with concrete concerns",
+  "files": {
+    "05-profile.md": "@profile-em.md"
+  },
+  "workspace_files": {
+    "base-cv.md": "@base-cv-weak.md"
+  },
+  "prompt_extra": {
+    "persona_id": "vp-of-engineering",
+    "persona_file": "{plugin}/personas/vp-of-engineering.md",
+    "round": "1",
+    "cv_path": "{workspace}/base-cv.md"
+  },
+  "checks": [
+    {
+      "type": "extra_field",
+      "field": "verdict",
+      "equals": "PASS"
+    },
+    {
+      "type": "concerns",
+      "min": 2
+    },
+    {
+      "type": "file_exists",
+      "path": "{posting_dir}/cv-review-summary.md"
+    }
+  ]
+}

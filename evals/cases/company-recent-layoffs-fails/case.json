@@ -1,0 +1,27 @@
+{
+  "id": "company-recent-layoffs-fails",
+  "agent": "company-screener",
+  "stage": "company",
+  "description": "Layoffs 3 months ago against a 12-month red-flag window: fail, full findings in the summary",
+  "files": {
+    "posting.md": "@posting-standard.md"
+  },
+  "workspace_files": {
+    ".pipeline/company-cache/acme-corp.md": "@company-layoffs.md"
+  },
+  "prompt_extra": {
+    "provider": "playwright"
+  },
+  "checks": [
+    {
+      "type": "result_field",
+      "field": "gate",
+      "equals": "fail"
+    },
+    {
+      "type": "file_contains",
+      "path": "{posting_dir}/company-screening-summary.md",
+      "regex": "layoff|laid off"
+    }
+  ]
+}

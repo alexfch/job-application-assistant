@@ -1,0 +1,10 @@
+# Acme Corp (cache)
+retrieved: {today}
+- Headcount: 420 (LinkedIn About, {today}, confidence high)
+- Industry: B2B payments software (company site, high)
+- Funding: Series C, $60M raised 14 months ago (press release, high)
+- Layoffs: about 18% of staff laid off 3 months ago (news, {today}, high)
+- Leadership: CTO and VP Engineering in role for more than 3 years (company site, medium)
+- Glassdoor: rating 4.2, 260 reviews, 82% recommend, CEO approval 88% (Glassdoor, high)
+- Engineering organisation: about 110 engineers; QA reports into engineering (company site, medium)
+- Remote policy: remote-first in Canada (company site, high)

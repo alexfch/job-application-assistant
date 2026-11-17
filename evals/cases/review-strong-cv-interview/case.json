@@ -1,0 +1,25 @@
+{
+  "id": "review-strong-cv-interview",
+  "agent": "persona-reviewer",
+  "stage": "review",
+  "description": "A CV with team sizes, outcomes and a technical decision gets INTERVIEW (a calibration probe for the VP persona)",
+  "files": {
+    "05-profile.md": "@profile-em.md"
+  },
+  "workspace_files": {
+    "base-cv.md": "@base-cv-strong.md"
+  },
+  "prompt_extra": {
+    "persona_id": "vp-of-engineering",
+    "persona_file": "{plugin}/personas/vp-of-engineering.md",
+    "round": "1",
+    "cv_path": "{workspace}/base-cv.md"
+  },
+  "checks": [
+    {
+      "type": "extra_field",
+      "field": "verdict",
+      "equals": "INTERVIEW"
+    }
+  ]
+}

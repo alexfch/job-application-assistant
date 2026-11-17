@@ -1,0 +1,22 @@
+{
+  "id": "job-screen-salary-below-min",
+  "agent": "job-screener",
+  "stage": "job_screen",
+  "description": "Posted maximum salary is below base_min: hard fail, with the reason written for the user",
+  "files": {
+    "posting.md": "posting.md",
+    "job-description.md": "@jd-em-standard.md"
+  },
+  "checks": [
+    {
+      "type": "result_field",
+      "field": "gate",
+      "equals": "fail"
+    },
+    {
+      "type": "file_contains",
+      "path": "{posting_dir}/job-screening-summary.md",
+      "regex": "salary|compensation"
+    }
+  ]
+}

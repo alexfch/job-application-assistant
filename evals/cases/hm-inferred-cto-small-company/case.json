@@ -1,0 +1,28 @@
+{
+  "id": "hm-inferred-cto-small-company",
+  "agent": "hiring-manager-identifier",
+  "stage": "hiring_manager",
+  "description": "No stated manager, recruiter only in the panel, 35 employees: inferred CTO, recruiter not taken as the manager",
+  "files": {
+    "posting.md": "posting.md",
+    "job-description.md": "@jd-em-standard.md",
+    "03-company.md": "@03-company-35.md"
+  },
+  "checks": [
+    {
+      "type": "extra_field",
+      "field": "persona_id",
+      "equals": "cto"
+    },
+    {
+      "type": "extra_field",
+      "field": "confidence",
+      "equals": "inferred"
+    },
+    {
+      "type": "file_contains",
+      "path": "{job_dir}/04-hiring-manager.md",
+      "regex": "Priya Shah.{0,120}recruiter|recruiter.{0,120}Priya Shah"
+    }
+  ]
+}

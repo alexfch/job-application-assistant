@@ -1,0 +1,27 @@
+{
+  "id": "company-clean-passes",
+  "agent": "company-screener",
+  "stage": "company",
+  "description": "Cached facts show a clean company: pass, no question for the user",
+  "files": {
+    "posting.md": "@posting-standard.md"
+  },
+  "workspace_files": {
+    ".pipeline/company-cache/acme-corp.md": "@company-clean.md"
+  },
+  "prompt_extra": {
+    "provider": "playwright"
+  },
+  "checks": [
+    {
+      "type": "result_field",
+      "field": "gate",
+      "equals": "pass"
+    },
+    {
+      "type": "extra_field",
+      "field": "blocklisted",
+      "regex": "false"
+    }
+  ]
+}
