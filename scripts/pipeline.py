@@ -6,12 +6,15 @@ its head. It decides which (job, stage) task may start next, so that:
 
   * each job moves through its stages strictly in order;
   * a job never waits for other jobs to finish a stage (assembly-line flow);
-  * each "lane" (browser / llm / human) never exceeds its concurrency limit.
+  * each configured lane (browser / llm) never exceeds its concurrency limit. The "human"
+    lane is deliberately left unconfigured (=unlimited): nothing is dispatched for it, so
+    there is no real concurrency to cap, and capping it would stop more than one job's
+    approval from surfacing at a time, defeating `approval_mode: batch`.
 
 State lives in one JSON file. Standard library only.
 
 Commands
-  init     --state S --urls U [U ...] [--lanes browser=1,llm=4,human=1] [--stages a,b,c]
+  init     --state S --urls U [U ...] [--lanes browser=1,llm=4] [--stages a,b,c]
   next     --state S                    claim every task that may start now
   finish   --state S --job J --stage X --result done|gate_fail|needs_input|error [--note T]
   resolve  --state S --job J --stage X  [--note T]   blocked -> pending (after user input)
@@ -53,7 +56,9 @@ LANE_OF = {
     "approval": "human",
     "finalize": "llm",
 }
-DEFAULT_LANES = {"browser": 1, "llm": 4, "human": 1}
+DEFAULT_LANES = {"browser": 1, "llm": 4}
+# "human" (approval) is intentionally absent: a lane with no configured limit is unbounded
+# (see claim_next), so every job waiting on the user surfaces in the same `next` call.
 TERMINAL_OK = ("done", "skipped")
 
 
@@ -129,7 +134,8 @@ def lane_usage(state):
 
 def claim_next(state):
     """Claim every runnable task, respecting lane limits. Jobs are served FIFO,
-    so older jobs finish before newer ones compete for the same lane."""
+    so older jobs finish before newer ones compete for the same lane. A lane with no
+    configured limit (e.g. "human") is unbounded: every job ready for it is claimed."""
     usage = lane_usage(state)
     picked = []
     for job_id, job in state["jobs"].items():
@@ -138,8 +144,8 @@ def claim_next(state):
         stage = current_stage(job)
         if stage is None or stage["status"] != "pending":
             continue
-        limit = state["lanes"].get(stage["lane"], 1)
-        if usage.get(stage["lane"], 0) >= limit:
+        limit = state["lanes"].get(stage["lane"])
+        if limit is not None and usage.get(stage["lane"], 0) >= limit:
             continue
         stage["status"] = "running"
         stage["started"] = now()
@@ -237,7 +243,15 @@ def skip_rest(state, job_id):
     return count
 
 
-HANDOFF_HEADER = """# Handoff: {title}
+HANDOFF_HEADER = """---
+url: {url}
+company: {company}
+position: {position}
+fingerprint: {fingerprint}
+processed: {processed}
+outcome: {outcome}
+---
+# Handoff: {title}
 
 - **Posting:** {url}
 - **Status:** {status}
@@ -252,11 +266,19 @@ _Filled in when the application package is finalized._
 
 def log_entry(path, heading, body, title="", url="", status="", outcome=""):
     """Append one timestamped entry to a handoff file, creating it with a header if needed.
-    --status rewrites the Status line at the top. The orchestrator is the only writer."""
+    --status rewrites the Status line at the top. The orchestrator is the only writer.
+
+    `log` should only ever run on a file `posting-folder` already created. The header this
+    writes if that invariant is ever violated still carries the same frontmatter
+    `posting_folder` does (url, company, position, fingerprint, processed, outcome), so the
+    file is never silently invisible to `posting_records`/duplicate detection."""
     if not os.path.exists(path):
         os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         with open(path, "w", encoding="utf-8") as fh:
-            fh.write(HANDOFF_HEADER.format(title=title or "(untitled)", url=url or "n/a", status=status or "in progress"))
+            fh.write(HANDOFF_HEADER.format(title=title or "(untitled)", url=url or "n/a",
+                                           status=status or "in progress", company="", position="",
+                                           fingerprint="", processed=date.today().isoformat(),
+                                           outcome=outcome or "in-progress"))
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
     if status:
@@ -272,25 +294,6 @@ def log_entry(path, heading, body, title="", url="", status="", outcome=""):
 # ---- posting folders and duplicate detection -------------------------------------------------
 
 DUP_SIMILARITY = 0.95
-POSTING_HEADER = """---
-url: {url}
-company: {company}
-position: {position}
-fingerprint: {fingerprint}
-processed: {processed}
-outcome: in-progress
----
-# Handoff: {position} at {company}
-
-- **Posting:** {url}
-- **Status:** in progress
-
-## Application summary
-
-_Filled in when the application package is finalized._
-
-## Execution log
-"""
 
 
 def safe_name(text, default="untitled"):
@@ -438,8 +441,9 @@ def posting_folder(workspace, company, position, url, from_dir, window_days=60, 
         if os.path.exists(src):
             shutil.copyfile(src, os.path.join(pdir, fname))
     with open(os.path.join(pdir, "handoff.md"), "w", encoding="utf-8") as fh:
-        fh.write(POSTING_HEADER.format(url=url, company=company, position=position, fingerprint=fp,
-                                       processed=today.isoformat()))
+        fh.write(HANDOFF_HEADER.format(title="%s at %s" % (position, company), url=url, status="in progress",
+                                       company=company, position=position, fingerprint=fp,
+                                       processed=today.isoformat(), outcome="in-progress"))
     return {"duplicate": False, "dir": pdir, "handoff_file": os.path.join(pdir, "handoff.md"), "name": name}
 
 

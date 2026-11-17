@@ -93,6 +93,20 @@ class PipelineTests(unittest.TestCase):
         picked = pipeline.claim_next(state)
         self.assertEqual(picked[0]["lane"], "human")
 
+    def test_human_lane_is_unbounded_so_approvals_batch(self):
+        """Three jobs reaching approval at once must all surface from ONE `next` call -
+        a capped human lane would claim only the first and strand the other two as
+        invisible `pending`, defeating `approval_mode: batch`."""
+        state = pipeline.init_state(["a", "b", "c"], stages=["approval#1"])
+        picked = pipeline.claim_next(state)
+        self.assertEqual(stages_of(picked), [("job-001", "approval#1"), ("job-002", "approval#1"),
+                                             ("job-003", "approval#1")])
+        self.assertEqual(pipeline.lane_usage(state), {"human": 3})
+        # Resolving them does not require claiming more in between - they were all already claimed.
+        for job_id in state["jobs"]:
+            pipeline.finish_stage(state, job_id, "approval#1", "done")
+        self.assertEqual(pipeline.summarize(state)["idle"], ["job-001", "job-002", "job-003"])
+
     def test_full_simulation_assembly_line(self):
         """Simulate 4 jobs; browser lane never exceeds 1 and everything finishes."""
         state = pipeline.init_state(["a", "b", "c", "d"])
@@ -147,13 +161,26 @@ class HandoffAndOverrideTests(unittest.TestCase):
         import tempfile
         path = os.path.join(tempfile.mkdtemp(), "Acme", "handoff.md")
         pipeline.log_entry(path, "Job screen", "pass", title="EM at Acme", url="https://x/1", status="screening")
-        pipeline.log_entry(path, "Company screen", "fail: layoffs", status="skipped (company)")
+        pipeline.log_entry(path, "Company screen", "fail: layoffs", status="skipped (company)", outcome="skipped:company")
         text = open(path, encoding="utf-8").read()
         self.assertIn("# Handoff: EM at Acme", text)
         self.assertIn("- **Status:** skipped (company)", text)
         self.assertEqual(text.count("- **Status:**"), 1)
         self.assertLess(text.index("| Job screen"), text.index("| Company screen"))
         self.assertIn("## Application summary", text)
+
+    def test_log_creates_a_file_that_still_carries_duplicate_detection_frontmatter(self):
+        """`log` should only ever run on a file `posting-folder` already created, but if that
+        invariant is ever violated the file it creates must not silently drop out of
+        `posting_records` (no frontmatter -> no url/processed -> never found again)."""
+        import tempfile
+        path = os.path.join(tempfile.mkdtemp(), "Acme", "handoff.md")
+        pipeline.log_entry(path, "Job screen", "pass", title="EM at Acme", url="https://x/1",
+                           status="screening", outcome="skipped:job_screen")
+        record = pipeline.read_frontmatter(path)
+        self.assertEqual(record["url"], "https://x/1")
+        self.assertEqual(record["outcome"], "skipped:job_screen")
+        self.assertEqual(record["processed"], date.today().isoformat())
 
     def test_skip_rest_then_finalize_anyway(self):
         state = pipeline.init_state(["a"], stages=["review"])

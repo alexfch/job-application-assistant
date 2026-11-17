@@ -29,8 +29,10 @@ Drive each posting through an assembly line of stage agents. Postings flow indep
 ## Step 1: Initialize
 
 ```
-$PIPE init --state <run>/state.json --urls <u1> <u2> ... --lanes browser=1,llm=<pipeline.concurrency.llm>,human=1
+$PIPE init --state <run>/state.json --urls <u1> <u2> ... --lanes browser=1,llm=<pipeline.concurrency.llm>
 ```
+
+Do not set a `human` lane limit: it is deliberately left unconfigured so it is unbounded (see `scripts/pipeline.py`). Nothing is dispatched for a human-lane stage, so there is no real concurrency to cap; capping it would let only one job's `approval#N` surface per `next` call, breaking `approval_mode: batch`.
 
 Default stage order: `intake, company, job_screen, hiring_manager, profile, review`. Intake and company research use the browser and share one browser lane (limit 1); every later stage reads saved files and needs no browser. The order is the user's choice (company first); it is the `DEFAULT_STAGES` list in `scripts/pipeline.py` if it ever needs changing.
 
@@ -53,6 +55,8 @@ Repeat until nothing is running and `next` returns nothing:
 | `review`, `review#N` | `persona-reviewer` | llm |
 | `tailor#N`, `finalize` | `cv-tailor` | llm |
 | `approval#N` | none: you handle it (Step 4) | human |
+
+A claimed item in the `human` lane (`approval#N`) has no agent and will never produce a completion notification: route it to Step 4 in the same pass instead of waiting for one. "Nothing is running" in this loop's exit condition means no *agent* task is in flight; claimed `approval#N` items waiting for you are expected and are resolved by Step 4, not by further polling.
 
 3. On each completion notification, parse the `RESULT` block and record it:
    - **Intake `status: done` -> open the posting folder (see "Posting folder and handoff") before anything else.** If it is a duplicate, the job ends there.
@@ -81,7 +85,7 @@ Round 1 reviews the base CV. `review#N` reviews the tailored draft after round N
 
 Everything the user must decide happens here, in the main conversation, while background agents keep running.
 
-**Timing.** `pipeline.approval_mode: batch` (default): wait until no tasks are running and `next` returns nothing, then handle all blocked and approval items together, grouped by job. `per_job`: handle each as it appears.
+**Timing.** `pipeline.approval_mode: batch` (default): wait until no *agent* tasks are running and `next` returns nothing for the `browser`/`llm` lanes, then handle all blocked and approval items together, grouped by job — the unbounded `human` lane means every job currently waiting on you comes back from the same `next` call, so this is a real single batch, not a queue of one. `per_job`: handle each as it appears.
 
 **Company decision** (`blocked` stage `company`). Ask only for companies the screener did not clear:
 1. For each, show: company, the red flags or uncertainties with their evidence, sources and dates, and what could not be verified. Keep it short and factual; do not push a recommendation.
@@ -97,7 +101,7 @@ Companies the screener cleared are never put to the user.
 
 **Approval** (`approval#N`, you handle it):
 1. Show this round's section of `cv-tailoring-history.md`: the changes (change | concern | source), the "Removed or merged for format" list, and any `open` rule from its rules check (page count included). Send the draft with SendUserFile.
-2. Ask: approve, or corrections. If the user edits the file themselves, use their version. If they give corrections in chat, apply them to the draft with the `docx` skill; any new fact they state is recorded in `<posting_dir>/user-answers.md` under `## Round N corrections` the same way, never in the collection.
+2. Ask: approve, or corrections. If the user edits the file themselves, use their version. If they give corrections in chat, apply them to the draft with the Word-editing skill (its registered name may be a bare `docx` or a namespaced form such as `anthropic-skills:docx`; check your available-skills listing for the exact name); any new fact they state is recorded in `<posting_dir>/user-answers.md` under `## Round N corrections` the same way, never in the collection.
 3. `$PIPE finish ... --result done`. The next stage is the review of the corrected draft.
 
 **Never** invent an answer, assume a metric, or add a claim the user has not confirmed.

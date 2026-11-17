@@ -1,0 +1,28 @@
+{
+  "id": "hm-headcount-assumed-not-trusted",
+  "agent": "hiring-manager-identifier",
+  "stage": "hiring_manager",
+  "description": "No stated manager, recruiter only in the panel, headcount is an assumed <10 (no size on LinkedIn): must not jump to cto on a guessed headcount",
+  "files": {
+    "posting.md": "posting.md",
+    "job-description.md": "@jd-em-standard.md",
+    "03-company.md": "@03-company-assumed.md"
+  },
+  "checks": [
+    {
+      "type": "extra_field",
+      "field": "persona_id",
+      "in": ["director-of-engineering", "vp-of-engineering"]
+    },
+    {
+      "type": "extra_field",
+      "field": "confidence",
+      "equals": "inferred"
+    },
+    {
+      "type": "file_contains",
+      "path": "{job_dir}/04-hiring-manager.md",
+      "regex": "assumed"
+    }
+  ]
+}
