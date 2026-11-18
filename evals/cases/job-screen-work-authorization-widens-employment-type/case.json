@@ -1,0 +1,32 @@
+{
+  "id": "job-screen-work-authorization-widens-employment-type",
+  "agent": "job-screener",
+  "stage": "job_screen",
+  "description": "Canada-based candidate whose general employment_types is contract-only, but who holds US permanent residency and never listed the US in employment_types_by_country: a US full-time posting still passes the employment-type criterion because work_authorization widens the fallback",
+  "files": {
+    "posting.md": "posting.md",
+    "job-description.md": "@jd-em-standard.md"
+  },
+  "config_overrides": {
+    "candidate": {
+      "location": { "city": "Toronto", "region": "ON", "country": "Canada" },
+      "work_authorization": [
+        { "country": "Canada", "status": "citizen" },
+        { "country": "United States", "status": "permanent-resident" }
+      ]
+    },
+    "preferences": {
+      "employment_types": ["contract"],
+      "locations": {
+        "allowed_countries": ["Canada", "United States"]
+      }
+    }
+  },
+  "checks": [
+    {
+      "type": "result_field",
+      "field": "gate",
+      "equals": "pass"
+    }
+  ]
+}

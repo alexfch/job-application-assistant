@@ -135,6 +135,7 @@
         },
         "work_authorization": {
           "type": "array",
+          "description": "Countries where you are already permitted to work as an employee, independent of where you live - for example a second citizenship or a green card while residing elsewhere. The job-screener also uses this to widen `preferences.employment_types_by_country`: a country not explicitly listed there still allows `full-time` postings if it has an entry here whose `status` does not indicate needing employer sponsorship.",
           "items": {
             "type": "object",
             "required": [
@@ -259,7 +260,7 @@
         },
         "employment_types_by_country": {
           "type": "object",
-          "description": "Per-country override of `employment_types`, for when what you can accept differs by where the job is based - for example full-time or contract at home, but only contract elsewhere because you are not authorized to work there as an employee. Keys must match how you write the country in `candidate.location.country` and in `locations.allowed_countries` (free text, so spell them the same way). A country not listed here falls back to `employment_types`. The job-screener additionally checks, for every `contract`-type posting whose country differs from `candidate.location.country`, whether the posting itself restricts the contract to residents of that country - that check is not configured here, since it depends on what the posting says, not on a preference.",
+          "description": "Per-country override of `employment_types`, for when what you can accept differs by where the job is based - for example full-time or contract at home, but only contract elsewhere because you are not authorized to work there as an employee. An entry you write here is used exactly as written, even if `candidate.work_authorization` would otherwise allow more; it is your deliberate choice. Keys must match how you write the country in `candidate.location.country` and in `locations.allowed_countries` (free text, so spell them the same way). A country not listed here falls back to `employment_types`, widened to also include `full-time` when `candidate.work_authorization` shows you are already permitted to work as an employee there (see that field) - so you do not have to list a country here just to confirm what your work authorization already establishes. The job-screener additionally checks, for every `contract`-type posting whose country differs from `candidate.location.country`, whether the posting itself restricts the contract to residents of that country; work authorization does not affect that check, since it is about physical residency, not legal eligibility.",
           "additionalProperties": {
             "type": "array",
             "items": {
