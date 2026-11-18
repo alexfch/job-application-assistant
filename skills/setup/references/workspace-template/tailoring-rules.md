@@ -25,7 +25,7 @@ Write every bullet the tailor adds or rewords as a **value proposition**: it tel
 
 - Wording of bullets and summary text, in the style above, to match the job description.
 - Which bullets are kept, shortened or merged, by relevance to the job description.
-- The headline under the name, only as `cv.headline_policy` in `config.yaml` allows.
+- The headline under the name: it should fully repeat the position title from the job posting.
 
 ## What must never be changed
 

@@ -35,7 +35,7 @@ Rename `config-template.yaml` to `config.yaml` and fill it from the user's answe
    - **Own persona chosen:** ask for a short id (lowercase, hyphens, for example `director-of-engineering`). Create `<root>/personas/` if needed and copy `${CLAUDE_PLUGIN_ROOT}/personas/_persona-template.md` to `<root>/personas/<id>.md`, setting `id` and `display_name` in its frontmatter. Set `personas.default_id` to that id. Tell the user to open the file and complete every section from the hiring manager's point of view (the template explains each), and then delete the `TEMPLATE:` comment line. Until they do, the pipeline will refuse to run. Do not fill the persona in for them.
    - Then ask whether they also want a size-based fallback (for example a CTO persona under 100 employees), and fill `personas.size_fallback` if so.
 6. **Background:** current function, target function, and 2-3 honest sentences on why the switch is credible. Never write this for the user.
-7. **CV rules:** output formats, headline policy (only the headline under the name may change, never employment titles), maximum review rounds.
+7. **CV rules:** output formats, maximum review rounds. Mention, once, that the tailor always rewrites the headline under the candidate's name to the posting's position title and never touches employment-history titles — this is fixed in `tailoring-rules.md`, not a setting to choose here.
 
 Validate: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/validate_config.py <root>/config.yaml`. Fix each reported path with the user and rerun until it prints `config OK`.
 

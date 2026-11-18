@@ -598,15 +598,6 @@
           "type": "string",
           "default": "en"
         },
-        "headline_policy": {
-          "enum": [
-            "match_posting",
-            "keep_original",
-            "ask"
-          ],
-          "default": "match_posting",
-          "description": "match_posting rewrites ONLY the headline under your name. Employment-history job titles are never changed."
-        },
         "protected_sections": {
           "$ref": "#/$defs/stringList",
           "description": "Sections the tailor must not edit, e.g. Education."

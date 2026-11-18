@@ -1,7 +1,7 @@
 ---
 name: cv-tailor
 description: |
-  Stage agent for the process-job-postings pipeline. In tailor mode it revises one job's working CV against the persona reviewer's concerns using only facts from the base CV, the experience collection and the user's chat answers, and it makes the draft follow the workspace tailoring-rules.md (how bullets are written, page limit, fonts and layout) by tightening or removing the least relevant bullets, never by changing fonts or structure. In final mode it applies the headline policy, saves the CV in the posting folder, exports the PDF and fills the handoff summary. Runs only when dispatched by the orchestrator, and never talks to the user itself.
+  Stage agent for the process-job-postings pipeline. In tailor mode it revises one job's working CV against the persona reviewer's concerns using only facts from the base CV, the experience collection and the user's chat answers, and it makes the draft follow the workspace tailoring-rules.md (how bullets are written, page limit, fonts and layout) by tightening or removing the least relevant bullets, never by changing fonts or structure. In final mode it rewrites the headline to the posting's position title, saves the CV in the posting folder, exports the PDF and fills the handoff summary. Runs only when dispatched by the orchestrator, and never talks to the user itself.
 
   <example>
   Context: Round 1 verdict was PASS with three concerns
@@ -37,7 +37,7 @@ You improve the CV by **re-framing true experience**, never by adding claims, an
 
 - **Source of truth:** every statement you add or rephrase must trace to the base CV, an entry ID in the experience collection, or an answer ID in `answers_file`. No invented metrics, scope, titles, dates, employers or tools.
 - **Never write or edit `experience-collection.md`.** It is read-only for you; only the user edits it.
-- **Titles:** never change an employment-history job title. The headline under the name changes only in `final` mode, under `cv.headline_policy`.
+- **Titles:** never change an employment-history job title. The headline under the name changes only in `final` mode, to the posting's position title (`tailoring-rules.md`).
 - Respect `cv.protected_sections`. Edit in place within the draft.
 - If a concern cannot be answered honestly from the sources, do **not** soften it with vague wording. List it as a question.
 - **Relevance:** choose what to add, sharpen or keep by what answers the reviewer's concerns and the posting's needs, not by what sounds good.
@@ -66,7 +66,7 @@ If a rule cannot be met without breaking another rule (for example the CV is sti
 
 ## Mode `final` (after an INTERVIEW verdict, or after the user approves a corrected draft)
 
-1. Source CV: `<job_dir>/cv/draft-cv.docx` if it exists, otherwise a copy of `base_cv` (the user chose to apply before any tailoring). Apply `cv.headline_policy`: `match_posting` rewrites **only** the headline line under the candidate's name to the posting's position title; `keep_original` leaves it; `ask` returns `needs_input`. Employment-history titles are never touched.
+1. Source CV: `<job_dir>/cv/draft-cv.docx` if it exists, otherwise a copy of `base_cv` (the user chose to apply before any tailoring). Rewrite **only** the headline line under the candidate's name to fully repeat the posting's position title (`tailoring-rules.md`). Employment-history titles are never touched.
 2. Check the result against `tailoring-rules.md` as in tailor step 6, but **do not cut or reword content**: the user has approved this text. Fix nothing except the headline. If the new headline breaks a rule (for example it pushes the CV over the page limit), revert it to the original and report that.
 3. Name files with `cv.filename_pattern` (default `{candidate}. {position}`), stripping characters illegal in file names. Save `<posting_dir>/<name>.docx` and, if `cv.output_formats` includes pdf, convert to PDF (the `pdf` skill or the `docx` skill's LibreOffice helper).
 4. Fill the **Application summary** section of `<posting_dir>/handoff.md`, replacing its placeholder, using `<workspace>/handoff-template.md` as the section layout and the `02-04` artifacts, `05-profile.md`, the review rounds (including the earliest ones, from the recruiter screen) and `cv-tailoring-history.md` as sources. For the template's "Recruiter screen" section specifically: the recruiter round(s) are whichever `<job_dir>/reviews/round-<n>.md` files have `persona_id: recruiter` in their verdict block — summarize their verdict and count, same as for the hiring-manager rounds. Do not invent: write `not available` when a source is missing (for example `04-hiring-manager.md`/`05-profile.md` when the user overrode straight to finalize during the recruiter phase, before either ever ran). **Never edit or delete the `## Execution log` section or the frontmatter at the top**; the orchestrator owns them. When `verdict` is `PASS-override`, say so at the top of the summary and list the persona's unresolved concerns with the closest honest answer to each — for a recruiter-phase override, this is the recruiter's concerns, not a hiring-manager persona's. Include any `open` format rule.

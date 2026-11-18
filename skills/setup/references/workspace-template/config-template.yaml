@@ -80,7 +80,6 @@ cv:                              # the base CV is auto-detected: the one file in
   output_formats: [docx, pdf]
   max_rounds: 3
   language: en
-  headline_policy: match_posting
   protected_sections: [Education]
   require_confirmation_for_new_claims: true
 
