@@ -78,7 +78,7 @@ class CaseDefinitionTests(unittest.TestCase):
         case = [c for c in evals.load_cases() if c["id"] == "company-clean-passes"][0]
         with tempfile.TemporaryDirectory() as tmp:
             ctx = evals.build_workspace(case, tmp)
-            with open(os.path.join(ctx["workspace"], ".pipeline", "company-cache", "acme-corp.md")) as fh:
+            with open(os.path.join(ctx["workspace"], ".pipeline", "company-cache", "acme-corp--acmecorp-com.md")) as fh:
                 cache = fh.read()
             self.assertNotIn("{today}", cache)
 

@@ -7,7 +7,7 @@
     "posting.md": "@posting-standard.md"
   },
   "workspace_files": {
-    ".pipeline/company-cache/acme-corp.md": "@company-clean.md"
+    ".pipeline/company-cache/acme-corp--acmecorp-com.md": "@company-clean.md"
   },
   "prompt_extra": {
     "provider": "playwright"

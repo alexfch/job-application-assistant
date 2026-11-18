@@ -11,6 +11,7 @@ url: https://www.linkedin.com/jobs/view/1
 ats_url: none
 hiring_team_visible: false
 company_linkedin_url: none
+company_domain_hint: acmecorp.com
 ---
 ## Reports-to and team-size statements
 You will report to the Director of Engineering.
