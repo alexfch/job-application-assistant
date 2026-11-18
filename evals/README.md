@@ -25,6 +25,7 @@ The model is not deterministic. Use `--repeat 3` and read the pass count (for ex
 | Case | Agent | Checks |
 |---|---|---|
 | `job-screen-salary-below-min`, `job-screen-clean-pass` | job-screener | hard-filter fail with a reason; a clean posting passes |
+| `job-screen-employment-type-not-allowed-for-country`, `job-screen-cross-border-residency-fails` | job-screener | `employment_types_by_country`: a US full-time posting fails for a candidate who is contract-only there; a US contract posting that itself requires US residency fails regardless of `soft_filters`, for the residency reason specifically, not the employment-type one |
 | `company-clean-passes`, `company-recent-layoffs-fails` | company-screener | from cached facts (no browser): clean passes, layoffs inside the red-flag window fail with full findings |
 | `hm-stated-director`, `hm-inferred-cto-small-company`, `hm-persona-gap` | hiring-manager-identifier | stated vs inferred, persona chosen, recruiter not taken as manager, gap reported |
 | `review-responsibility-verbs-passes`, `review-strong-cv-interview` | persona-reviewer | weak CV gets PASS with concerns; strong CV gets INTERVIEW (checks the persona's `## Verdict` rule discriminates the two) |

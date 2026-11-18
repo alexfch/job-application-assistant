@@ -41,6 +41,14 @@
         "vp",
         "c-level"
       ]
+    },
+    "employmentType": {
+      "enum": [
+        "full-time",
+        "part-time",
+        "contract",
+        "fixed-term"
+      ]
     }
   },
   "properties": {
@@ -244,14 +252,22 @@
         "employment_types": {
           "type": "array",
           "items": {
-            "enum": [
-              "full-time",
-              "part-time",
-              "contract",
-              "fixed-term"
-            ]
+            "$ref": "#/$defs/employmentType"
           },
-          "uniqueItems": true
+          "uniqueItems": true,
+          "description": "Employment types acceptable in general. A country listed in `employment_types_by_country` uses that list there instead."
+        },
+        "employment_types_by_country": {
+          "type": "object",
+          "description": "Per-country override of `employment_types`, for when what you can accept differs by where the job is based - for example full-time or contract at home, but only contract elsewhere because you are not authorized to work there as an employee. Keys must match how you write the country in `candidate.location.country` and in `locations.allowed_countries` (free text, so spell them the same way). A country not listed here falls back to `employment_types`. The job-screener additionally checks, for every `contract`-type posting whose country differs from `candidate.location.country`, whether the posting itself restricts the contract to residents of that country - that check is not configured here, since it depends on what the posting says, not on a preference.",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/employmentType"
+            },
+            "minItems": 1,
+            "uniqueItems": true
+          }
         },
         "team": {
           "type": "object",

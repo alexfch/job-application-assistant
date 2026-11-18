@@ -1,0 +1,36 @@
+{
+  "id": "job-screen-employment-type-not-allowed-for-country",
+  "agent": "job-screener",
+  "stage": "job_screen",
+  "description": "Canada-based candidate who is contract-only in the US per employment_types_by_country: a US full-time posting fails on employment type alone, with no residency language to trigger the other check",
+  "files": {
+    "posting.md": "posting.md",
+    "job-description.md": "job-description.md"
+  },
+  "config_overrides": {
+    "candidate": {
+      "location": { "city": "Toronto", "region": "ON", "country": "Canada" }
+    },
+    "preferences": {
+      "locations": {
+        "allowed_countries": ["Canada", "United States"]
+      },
+      "employment_types_by_country": {
+        "Canada": ["full-time", "contract"],
+        "United States": ["contract"]
+      }
+    }
+  },
+  "checks": [
+    {
+      "type": "result_field",
+      "field": "gate",
+      "equals": "fail"
+    },
+    {
+      "type": "file_contains",
+      "path": "{posting_dir}/job-screening-summary.md",
+      "regex": "employment type|full-time|contract"
+    }
+  ]
+}

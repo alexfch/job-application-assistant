@@ -1,0 +1,36 @@
+{
+  "id": "job-screen-cross-border-residency-fails",
+  "agent": "job-screener",
+  "stage": "job_screen",
+  "description": "Canada-based candidate, contract allowed in the US per employment_types_by_country, but this US contract posting requires US residency: hard knock-out regardless of soft_filters",
+  "files": {
+    "posting.md": "posting.md",
+    "job-description.md": "job-description.md"
+  },
+  "config_overrides": {
+    "candidate": {
+      "location": { "city": "Toronto", "region": "ON", "country": "Canada" }
+    },
+    "preferences": {
+      "locations": {
+        "allowed_countries": ["Canada", "United States"]
+      },
+      "employment_types_by_country": {
+        "Canada": ["full-time", "contract"],
+        "United States": ["contract"]
+      }
+    }
+  },
+  "checks": [
+    {
+      "type": "result_field",
+      "field": "gate",
+      "equals": "fail"
+    },
+    {
+      "type": "file_contains",
+      "path": "{posting_dir}/job-screening-summary.md",
+      "regex": "reside|resident|based in|physically located"
+    }
+  ]
+}

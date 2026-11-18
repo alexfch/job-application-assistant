@@ -3,6 +3,7 @@ company: Acme Corp
 position: Engineering Manager
 location: Toronto, Canada
 work_mode: remote
+employment_type: full-time
 salary_text: "CAD 90,000 - 110,000"
 posted: {today}
 status: open

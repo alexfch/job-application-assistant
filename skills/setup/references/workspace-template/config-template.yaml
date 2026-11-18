@@ -38,6 +38,7 @@ preferences:
     base_target: 0
     on_missing: flag
   employment_types: [full-time]
+  employment_types_by_country: {}  # e.g. { Canada: [full-time, contract], "United States": [contract] } when what you can accept differs by country
   team:
     min_reports_to_level: director
     hands_on_coding_expectation: any
