@@ -6,11 +6,15 @@ Use `###` headings for these sections inside `## Application summary`.
 
 ### Outcome
 - **Final verdict:** INTERVIEW, or `PASS - you chose to apply anyway` (then list the persona's unresolved concerns and the closest honest answer to each)
-- **CV rounds:** <n> | **Persona:** <persona_id> | **Prepared:** <date>
+- **CV rounds:** <n> (recruiter screen + hiring-manager review combined) | **Persona:** <persona_id> | **Prepared:** <date>
 - **Location / mode / compensation:** <as stated in the posting>
 
+### Recruiter screen
+- **Verdict:** INTERVIEW (forwarded), or `PASS - you chose to proceed anyway` (then list the unresolved concerns and the closest honest answer to each)
+- **Rounds:** <n>
+
 ### Hiring manager
-- **Likely title:** <title> (<stated | inferred>); **Recruiter, if shown:** <name/title or "not shown">
+- **Likely title:** <title> (<stated | inferred>); **Named recruiter on the posting, if shown:** <name/title or "not shown"> (the person on the job posting's hiring-team panel, not the recruiter-screen phase above)
 - **Persona gap:** <note or "none">
 
 ### What this hiring manager fears (from the JD)

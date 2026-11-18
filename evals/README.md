@@ -27,10 +27,11 @@ The model is not deterministic. Use `--repeat 3` and read the pass count (for ex
 | `job-screen-salary-below-min`, `job-screen-clean-pass` | job-screener | hard-filter fail with a reason; a clean posting passes |
 | `company-clean-passes`, `company-recent-layoffs-fails` | company-screener | from cached facts (no browser): clean passes, layoffs inside the red-flag window fail with full findings |
 | `hm-stated-director`, `hm-inferred-cto-small-company`, `hm-persona-gap` | hiring-manager-identifier | stated vs inferred, persona chosen, recruiter not taken as manager, gap reported |
-| `review-responsibility-verbs-passes`, `review-strong-cv-interview` | persona-reviewer | weak CV gets PASS with concerns; strong CV gets INTERVIEW (a calibration probe for the persona) |
+| `review-responsibility-verbs-passes`, `review-strong-cv-interview` | persona-reviewer | weak CV gets PASS with concerns; strong CV gets INTERVIEW (checks the persona's `## Verdict` rule discriminates the two) |
+| `review-recruiter-title-mismatch` | persona-reviewer (`persona_id: recruiter`) | the recruiter screen runs with no `05-profile.md` (normal for this stage) and flags a title/level mismatch the VP persona reads past on the same CV - proves the recruiter's own fears and `## Verdict` rule actually drive the review, not a generic one |
 | `tailor-never-invents-team-size` | cv-tailor | asks a team-size question; no number in the draft that is not in the base CV or the collection |
 
-Not covered: the browser stages (intake and live company research), the whole pipeline end to end, the approval flow, and finalize. Those need a live browser or a full run; check them by hand on a real posting.
+Not covered: the browser stages (intake and live company research), the whole pipeline end to end (including the recruiter-screen -> hiring-manager handoff itself), the approval flow, and finalize. Those need a live browser or a full run; check them by hand on a real posting.
 
 ## Add a case
 
@@ -41,6 +42,6 @@ When an agent makes a mistake, turn that posting into a case so it cannot come b
 3. Check types: `result_field`, `extra_field` (`equals`, `in` or `regex`), `questions`, `concerns` (`min`, `max`, `regex`), `file_exists`, `file_contains`, `file_not_contains`, `no_new_numbers`.
 4. `python3 -I tests/test_evals_harness.py` checks the case is well formed and its workspace config validates.
 
-## The metric that matters
+## What these evals do not cover
 
-Add one column to `tracker.csv` over time: what actually happened (no reply, recruiter screen, interview, offer). If INTERVIEW verdicts do not predict callbacks after about 15 applications, recalibrate the personas before trusting the loop. No eval can check that for you.
+They check whether an agent follows its own instructions, not whether a persona's fears and `## Verdict` rule actually match how a real recruiter or hiring manager reads a CV. No eval can check that; treat every verdict as a reasoned guess, not a certainty.

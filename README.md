@@ -1,19 +1,20 @@
 # job-application-assistant
 
-Paste one or more job-posting links. For each one the plugin screens the role and the company against your preferences, works out who the hiring manager probably is, analyzes the posting's fears and style, reviews your CV **as that hiring manager's persona**, tailors the CV (with your approval, from verified facts only) until the persona would invite you to interview, then packages the CV and a handoff note.
+Paste one or more job-posting links. For each one the plugin screens the role and the company against your preferences, runs your CV past a **recruiter screen** first (the same literal, keyword-and-timeline read a real recruiter gives before anything reaches a hiring manager), works out who the hiring manager probably is, analyzes the posting's fears and style, reviews the recruiter-cleared CV **as that hiring manager's persona**, tailors the CV (with your approval, from verified facts only) until the persona would invite you to interview, then packages the CV and a handoff note.
 
 It prepares applications. It never submits them.
 
 ## How a run works
 
 ```
-links ──> intake ──> company screen ──> job screen ──> hiring manager ──> JD profile ──> persona review
-          (browser)   (browser)          (text only)     (text only)       (fears+DISC)        │
-                         │               │                                                    ├─ INTERVIEW ─> finalize (docx, pdf, handoff)
-                      gate: skip      gate: skip                                              └─ PASS ─> tailor (+ your tailoring rules) ─> you approve ─> review again
+links ──> intake ──> company screen ──> job screen ──> recruiter screen ──> hiring manager ──> JD profile ──> persona review
+          (browser)   (browser)          (text only)    (your base CV)        (text only)        (fears+DISC)        │
+                         │               │                   │                                                     ├─ INTERVIEW ─> finalize (docx, pdf, handoff)
+                      gate: skip      gate: skip        ├─ INTERVIEW ─> hiring manager                             └─ PASS ─> tailor (+ your tailoring rules) ─> you approve ─> review again
+                                                         └─ PASS ─> tailor ─> you approve ─> screen again
 ```
 
-A company that passes screening continues automatically; one with red flags, or one the screener is unsure about, waits for your decision (proceed or skip) before any posting analysis. Postings flow independently (assembly line): while posting 1 is being reviewed, posting 2 is in company research and posting 3 in intake. The browser stages (intake and company research) share one browser, so they run one at a time; text-only stages run in parallel. A small script (`scripts/pipeline.py`) keeps the ledger and decides what may start next, so scheduling does not depend on the model's memory.
+A company that passes screening continues automatically; one with red flags, or one the screener is unsure about, waits for your decision (proceed or skip) before any posting analysis. The recruiter screen runs on your base CV before the hiring-manager persona ever sees it; only once it reaches INTERVIEW (or you choose to proceed past it) does hiring-manager identification and the persona-specific tailoring loop begin, continuing from whatever draft the recruiter loop produced. Postings flow independently (assembly line): while posting 1 is being reviewed, posting 2 is in company research and posting 3 in intake. The browser stages (intake and company research) share one browser, so they run one at a time; text-only stages run in parallel. A small script (`scripts/pipeline.py`) keeps the ledger and decides what may start next, so scheduling does not depend on the model's memory.
 
 ## Components
 
@@ -24,7 +25,7 @@ A company that passes screening continues automatically; one with red flags, or 
 | Skill | `jd-review-low-risk-hire-method` | JD fear map |
 | Skill | `jd-disc-analysis` | JD DISC read |
 | Agents | `posting-intake`, `job-screener`, `company-screener`, `hiring-manager-identifier`, `jd-profiler`, `persona-reviewer`, `cv-tailor` | One pipeline stage each |
-| Data | `personas/` | `vp-of-engineering`, `director-of-engineering`, `cto`, `pmo-director`, plus a template |
+| Data | `personas/` | `recruiter` (fixed first phase), `vp-of-engineering`, `director-of-engineering`, `cto`, `pmo-director`, plus a template |
 | Data | `schemas/config.schema.json` | Validates your `config.yaml` |
 | MCP | `job-browser` (`.mcp.json`) | Playwright browser with a persistent profile (only needed if `browser.provider: playwright`) |
 | Dev | `tests/` | Unit tests for the scheduler script, the duplicate check and the eval harness |
@@ -44,5 +45,4 @@ Requirements: Python 3 (scheduler, validator; the validator also needs `pyyaml` 
 - **Honesty guard.** The tailor may only use the base CV and verified experience-collection entries. Gaps become questions for you, never invented claims. The plugin never edits `experience-collection.md`; your chat answers are saved in that posting's `user-answers.md`, with ready-to-paste entries if you want to add them yourself.
 - **Sign-in material is a credential.** The Playwright profile lives in the hidden folder `.browser-profile/` inside your workspace and is already in the workspace `.gitignore`. It is one browser profile holding your sign-ins for every site at once, and it is updated as you sign in. Never push or sync it; run `git init` only after checking the `.gitignore` is in place.
 - **Site terms.** Automated browsing of LinkedIn and Glassdoor can violate their terms and can get an account restricted. The plugin is read-only and paced; the risk is yours. Per job it opens at most two LinkedIn pages: the posting itself, and the company's About page to read the company size (skipped when the company is already cached). If the About page shows no size, the company is treated as having fewer than 10 employees, and the findings say so.
-- **Personas are archetypes, not predictions.** Record real recruiter and interview feedback in each persona's calibration log.
-- `director-of-engineering`, `cto` and `pmo-director` are drafts: calibrate each against real feedback. A `recruiter-screen` persona does not exist yet.
+- **Personas are heuristic archetypes, not verified profiles.** Each one is a reasoned guess at what that kind of reviewer looks for and fears, written once and used as-is: treat every verdict as a reasoned guess, not a certainty.

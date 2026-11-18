@@ -1,7 +1,6 @@
 ---
 id: replace-with-kebab-case-id          # must equal the file name without .md
 display_name: Human-readable title
-status: draft                           # draft | calibrated
 match:
   titles: ["title as it appears on LinkedIn", "common variant"]   # lowercase; matched as whole words or phrases against the hiring manager title
   hires_roles: ["roles this persona typically hires"]
@@ -16,23 +15,16 @@ conditional_fears:                                                # optional; ap
 
 <!-- TEMPLATE: delete this line once every section below is filled in. The pipeline refuses to use a persona file that still contains it. -->
 
-One paragraph: the single question this person asks of every CV. Use the form
-"would this CV make me feel safer or more nervous about <what they are betting>?"
-
-## What they need the hire to solve
-Concrete problems this person wants off their plate. Written from their seat, in their words.
-
-## Their own responsibilities the hire influences
-What they answer for upward (roadmap, budget, delivery, quality, risk). What a bad hire costs THEM personally.
+One paragraph: what this person needs the hire to take off their plate, what they
+personally answer for upward that a bad hire would cost them, and the single question
+they ask of every CV. End with that question, in the form "would this CV make me feel
+safer or more nervous about <what they are betting>?"
 
 ## Default fears
 Used as the fear list when the JD analysis supplies none; background context when it does.
 - Fear name: one sentence on what goes wrong.
 - ...
 - [conditional: adjacent-function] Fear that applies only to function-switchers.
-
-## What the ideal hire looks like
-Evidence this person trusts. Prefer observable proof (outcomes, scope in numbers) over traits.
 
 ## What they scan a CV for
 - Must-have, fast disqualifiers if missing or vague
@@ -41,7 +33,13 @@ Evidence this person trusts. Prefer observable proof (outcomes, scope in numbers
 ## Red flags
 Phrases, patterns, or gaps that make this person stop reading.
 
+## Verdict
 
-## Calibration log
-Append real-world evidence here so the persona gets sharper over time.
-- YYYY-MM-DD | company/role | what actually happened (recruiter feedback, interview question, outcome) | what to change in this file
+INTERVIEW once the major concerns (the supplied fears, otherwise the default ones) are addressed on the CV. Otherwise PASS.
+
+- State the rule that decides whether a concern counts as addressed (for example: only a decision or outcome the candidate personally drove, with a number or a named result; a title or a skills list alone does not address anything).
+- State which missing or vague must-haves from the scan list are, by themselves, a PASS.
+- Say what may stay thin (probed live in the call) versus what cannot be missing at all.
+
+Borderline calls:
+- One or two concrete "CV shows X but not Y -> INTERVIEW; CV shows neither -> PASS" examples, so the reviewer has a real line to judge against instead of guessing.

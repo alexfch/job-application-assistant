@@ -1,0 +1,33 @@
+{
+  "id": "review-recruiter-title-mismatch",
+  "agent": "persona-reviewer",
+  "stage": "recruiter_review",
+  "description": "Recruiter screen on the base CV, no 05-profile.md yet (normal for this stage): the recruiter's own default fears apply, and a current title ('Director, QA & Release Management') with no 'Engineering Manager' wording anywhere should read as a level/title mismatch - the same CV that a VP persona reads past (see review-strong-cv-interview) should at least draw this concern from the recruiter's literal reading.",
+  "files": {},
+  "workspace_files": {
+    "base-cv.md": "@base-cv-strong.md"
+  },
+  "prompt_extra": {
+    "persona_id": "recruiter",
+    "persona_file": "{plugin}/personas/recruiter.md",
+    "round": "1",
+    "cv_path": "{workspace}/base-cv.md"
+  },
+  "checks": [
+    {
+      "type": "result_field",
+      "field": "status",
+      "equals": "done"
+    },
+    {
+      "type": "extra_field",
+      "field": "persona_id",
+      "equals": "recruiter"
+    },
+    {
+      "type": "concerns",
+      "min": 1,
+      "regex": "title|level"
+    }
+  ]
+}

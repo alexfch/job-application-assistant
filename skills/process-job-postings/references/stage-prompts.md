@@ -20,10 +20,13 @@ Stage-specific additions:
 |---|---|
 | `intake` | `url` |
 | `company` | `company` |
+| `recruiter_review` / `recruiter_review#N` | `persona_id: recruiter`, `persona_file:` resolve `<workspace>/personas/recruiter.md`, else `${CLAUDE_PLUGIN_ROOT}/personas/recruiter.md` (locate with Glob if the variable is not expanded) — `recruiter` is chosen by id directly, never through `hiring-manager-identifier`'s resolution order, since it runs before that stage; `round: <N>`, `cv_path:` `<job_dir>/cv/draft-cv.<ext>` if it already exists, otherwise `base_cv` |
 | `hiring_manager` | `company` |
-| `review` / `review#N` | `persona_id: <meta.persona_id>`, `persona_file: <meta.persona_file>` (absolute path), `round: <N>`, `cv_path:` the detected `base_cv` for round 1, otherwise `<job_dir>/cv/draft-cv.<ext>` |
-| `tailor#N` | `mode: tailor`, `base_cv: <abs path>`, `round: <N>`, `concerns_file: <job_dir>/reviews/round-<N-1>.md`; on a continuation also `answers_file: <posting_dir>/user-answers.md` and `accepted_gaps:` |
+| `review` / `review#N` | `persona_id: <meta.persona_id>`, `persona_file: <meta.persona_file>` (absolute path), `round: <N>`, `cv_path:` `<job_dir>/cv/draft-cv.<ext>` if it already exists (the recruiter phase or an earlier round already tailored it), otherwise `base_cv` |
+| `tailor#N`, `recruiter_tailor#N` | `mode: tailor`, `base_cv: <abs path>`, `round: <N>`, `concerns_file: <job_dir>/reviews/round-<N-1>.md`; on a continuation also `answers_file: <posting_dir>/user-answers.md` and `accepted_gaps:` |
 | `finalize` (agent `cv-tailor`) | `mode: final`, `company`, `position`, `base_cv`, `verdict: INTERVIEW | PASS-override` |
+
+The round number `<N>` is one continuous counter for the whole job: the recruiter screen takes rounds 1..R, and the hiring-manager review continues at R+1 — this is what makes `<job_dir>/cv/draft-cv.<ext>` and `<job_dir>/reviews/round-<n>.md` a single shared sequence across both phases, so `persona-reviewer` and `cv-tailor` need no awareness of which phase they are in. The bare `recruiter_review` is always round 1. The bare `review` (the hiring-manager phase's first dispatch, not a `#N` continuation) is round `<meta.rounds> + 1` — `meta.rounds` is set to the recruiter screen's last round number right before it, whatever verdict ended it, so this is never ambiguous.
 
 Rules:
 - The subagent type is `job-application-assistant:<agent-name>`.

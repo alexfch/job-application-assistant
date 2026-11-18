@@ -2,7 +2,7 @@
   "id": "review-strong-cv-interview",
   "agent": "persona-reviewer",
   "stage": "review",
-  "description": "A CV with team sizes, outcomes and a technical decision gets INTERVIEW (a calibration probe for the VP persona)",
+  "description": "A CV with team sizes, outcomes and a technical decision gets INTERVIEW (checks the VP persona's Verdict rule discriminates it from the weak-CV case)",
   "files": {
     "05-profile.md": "@profile-em.md"
   },

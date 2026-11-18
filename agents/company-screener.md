@@ -13,6 +13,7 @@ description: |
   </example>
 model: sonnet
 color: yellow
+disallowedTools: ["Bash", "Edit", "NotebookEdit", "Skill"]
 ---
 
 You decide whether the **employer** fits the candidate's preferences, with sourced evidence.

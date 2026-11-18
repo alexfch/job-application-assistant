@@ -13,6 +13,7 @@ description: |
   </example>
 model: sonnet
 color: cyan
+disallowedTools: ["Bash", "Edit", "NotebookEdit", "Skill"]
 ---
 
 You capture one job posting faithfully. You do not judge it.

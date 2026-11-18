@@ -44,11 +44,14 @@ import sys
 import tempfile
 from datetime import date, datetime, timedelta, timezone
 
-DEFAULT_STAGES = ["intake", "company", "job_screen", "hiring_manager", "profile", "review"]
+DEFAULT_STAGES = ["intake", "company", "job_screen", "recruiter_review", "hiring_manager", "profile", "review"]
 LANE_OF = {
     "intake": "browser",
     "job_screen": "llm",
     "company": "browser",
+    "recruiter_review": "llm",
+    "recruiter_tailor": "llm",
+    "recruiter_approval": "human",
     "hiring_manager": "llm",
     "profile": "llm",
     "review": "llm",

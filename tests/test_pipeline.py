@@ -136,6 +136,51 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(pipeline.summarize(state)["all_finished"])
 
 
+class RecruiterPhaseTests(unittest.TestCase):
+    """The recruiter screen runs as its own stage, before hiring_manager, sharing the
+    tailor/approval/review loop shape but its own stage-id prefix and lane wiring."""
+
+    def test_default_order_runs_recruiter_review_before_hiring_manager(self):
+        self.assertEqual(pipeline.DEFAULT_STAGES,
+                         ["intake", "company", "job_screen", "recruiter_review",
+                          "hiring_manager", "profile", "review"])
+        self.assertEqual(pipeline.lane_for("recruiter_review"), "llm")
+        self.assertEqual(pipeline.lane_for("recruiter_tailor#2"), "llm")
+        self.assertEqual(pipeline.lane_for("recruiter_approval#2"), "human")
+
+    def test_recruiter_interview_falls_through_to_hiring_manager_with_no_append(self):
+        """INTERVIEW on the recruiter screen needs no `append`: hiring_manager is already
+        next in the static stage list."""
+        state = pipeline.init_state(["a"], stages=["recruiter_review", "hiring_manager"])
+        pipeline.claim_next(state)
+        pipeline.finish_stage(state, "job-001", "recruiter_review", "done")   # recruiter said INTERVIEW
+        self.assertEqual(stages_of(pipeline.claim_next(state)), [("job-001", "hiring_manager")])
+
+    def test_recruiter_pass_loops_with_its_own_stage_ids_and_human_lane(self):
+        """PASS on the recruiter screen appends recruiter_tailor/recruiter_approval/
+        recruiter_review#2, exactly like the hiring-manager loop appends tailor/approval/review#2 -
+        and recruiter_approval lands in the unbounded human lane, not llm."""
+        state = pipeline.init_state(["a"], stages=["recruiter_review"])
+        pipeline.claim_next(state)
+        pipeline.finish_stage(state, "job-001", "recruiter_review", "done")   # recruiter said PASS
+        pipeline.append_stages(state, "job-001", ["recruiter_tailor#2", "recruiter_approval#2", "recruiter_review#2"])
+        self.assertEqual(stages_of(pipeline.claim_next(state)), [("job-001", "recruiter_tailor#2")])
+        pipeline.finish_stage(state, "job-001", "recruiter_tailor#2", "done")
+        picked = pipeline.claim_next(state)
+        self.assertEqual(stages_of(picked), [("job-001", "recruiter_approval#2")])
+        self.assertEqual(picked[0]["lane"], "human")
+
+    def test_recruiter_and_hiring_manager_approvals_both_batch_in_the_same_human_lane(self):
+        """Two jobs, one stuck at a recruiter approval and the other at a hiring-manager
+        approval, must both surface from one `next` call - the human lane does not
+        distinguish stage-id prefixes."""
+        state = pipeline.init_state(["a", "b"], stages=["recruiter_approval#1"])
+        state["jobs"]["job-002"]["stages"] = [pipeline.new_stage("approval#1")]
+        picked = pipeline.claim_next(state)
+        self.assertEqual(stages_of(picked), [("job-001", "recruiter_approval#1"), ("job-002", "approval#1")])
+        self.assertEqual(pipeline.lane_usage(state), {"human": 2})
+
+
 class RecoverAndTrackTests(unittest.TestCase):
     def test_recover_resets_running(self):
         state = pipeline.init_state(["a", "b"])

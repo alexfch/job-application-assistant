@@ -484,7 +484,7 @@
         "default_id": {
           "type": "string",
           "default": "vp-of-engineering",
-          "description": "Default hiring manager persona: the id of a persona in the plugin, or of your own persona file in the workspace personas/ folder. Used whenever the hiring manager cannot be identified and no other rule applies."
+          "description": "Default hiring manager persona: the id of a persona in the plugin, or of your own persona file in the workspace personas/ folder. Used whenever the hiring manager cannot be identified and no other rule applies. Never set this to 'recruiter': that persona is reserved for the fixed first-phase recruiter screen, not a hiring-manager fallback."
         },
         "overrides": {
           "type": "array",
@@ -574,7 +574,8 @@
           "type": "integer",
           "minimum": 1,
           "maximum": 10,
-          "default": 3
+          "default": 3,
+          "description": "Applies separately to each review phase: the recruiter screen gets up to this many rounds, then the hiring-manager review gets up to this many more."
         },
         "language": {
           "type": "string",
@@ -723,6 +724,7 @@
             "intake",
             "job_screen",
             "company",
+            "recruiter_review",
             "hiring_manager",
             "profile",
             "review"

@@ -1,6 +1,6 @@
 ---
 name: process-job-postings
-description: "Run the full job-application pipeline on one or more job-posting links: screen the role and the company against the user's preferences, identify the likely hiring manager and persona, analyze the JD (fears and DISC), review the CV in character as that persona, tailor the CV with the user's approval, and package the final CV (docx and pdf) with a handoff note. Use when the user sends job posting URLs (one or several), or says 'process these jobs', 'screen these postings', 'tailor my CV for these roles', 'run the job pipeline', or 'continue the last run'. Requires the workspace created by the setup skill."
+description: "Run the full job-application pipeline on one or more job-posting links: screen the role and the company against the user's preferences, run a recruiter screen on the base CV first, identify the likely hiring manager and persona, analyze the JD (fears and DISC), review the recruiter-cleared CV in character as that persona, tailor the CV with the user's approval, and package the final CV (docx and pdf) with a handoff note. Use when the user sends job posting URLs (one or several), or says 'process these jobs', 'screen these postings', 'tailor my CV for these roles', 'run the job pipeline', or 'continue the last run'. Requires the workspace created by the setup skill."
 ---
 
 # Process Job Postings (orchestrator)
@@ -20,7 +20,7 @@ Drive each posting through an assembly line of stage agents. Postings flow indep
 1. `python3 <plugin>/scripts/validate_config.py <workspace>/config.yaml` must print `config OK`.
 2. **Base CV:** find files in the workspace root whose name ends with `base-cv.docx` (case-insensitive). Exactly one is required; call its absolute path `base_cv`. None: stop and tell the user to save their Word CV in the project folder with a name ending in `base-cv` (for example `Jane Doe. Engineering Manager-base-cv.docx`). Several: ask which to use. For `.pages` or `.pdf`, ask for a Word export. **Experience collection:** `experience-collection.md` must exist; if it still holds only the template's example, warn that tailoring will rely on the base CV alone and that gaps will become questions.
 3. **Tailoring rules:** `<workspace>/tailoring-rules.md` must exist; if it is missing, stop and tell the user to rerun setup or copy it from the plugin's setup template. The tailor follows this file on every draft.
-4. **Personas:** `personas.default_id`, and every persona id used in `personas.overrides` and `personas.size_fallback`, must resolve to a file in `<workspace>/personas/` or the plugin `personas/` folder. If a file still contains the `TEMPLATE:` marker, stop and tell the user to finish it.
+4. **Personas:** `personas.default_id`, every persona id used in `personas.overrides` and `personas.size_fallback`, and `recruiter` (used by every job's fixed first review, not configurable) must resolve to a file in `<workspace>/personas/` or the plugin `personas/` folder. If a file still contains the `TEMPLATE:` marker, stop and tell the user to finish it.
 5. **URLs:** extract every link; strip tracking parameters (`utm_*`, `trackingId`, `refId`); reduce LinkedIn links to `/jobs/view/<id>`; drop duplicates within the list; then for each link run `$PIPE check-url --workspace <workspace> --url <link> --window <pipeline.duplicate_window_days>`. A link already processed within the window is dropped now, before any page is opened, and listed in the final report as "already processed on <date>: <outcome>, <folder>"; it does not count toward the cap. Cap the rest at `pipeline.max_jobs_per_run` (ask which to defer).
 6. **Access:** match each distinct domain to `browser.sites`. For sites with `requires_login`, check the session with the configured provider (open the site and look for `logged_in_marker`, or a login wall). If expired, ask the user to sign in again in the visible browser (including any CAPTCHA or verification step) and wait; the profile saves the new session by itself. One profile covers all sites, so sign in to each expired site in turn, then re-check. Domains not in `sites` use WebFetch; warn that some may block.
 7. **Tools:** check `which soffice pandoc`. If PDF conversion is unavailable, warn now.
@@ -34,7 +34,7 @@ $PIPE init --state <run>/state.json --urls <u1> <u2> ... --lanes browser=1,llm=<
 
 Do not set a `human` lane limit: it is deliberately left unconfigured so it is unbounded (see `scripts/pipeline.py`). Nothing is dispatched for a human-lane stage, so there is no real concurrency to cap; capping it would let only one job's `approval#N` surface per `next` call, breaking `approval_mode: batch`.
 
-Default stage order: `intake, company, job_screen, hiring_manager, profile, review`. Intake and company research use the browser and share one browser lane (limit 1); every later stage reads saved files and needs no browser. The order is the user's choice (company first); it is the `DEFAULT_STAGES` list in `scripts/pipeline.py` if it ever needs changing.
+Default stage order: `intake, company, job_screen, recruiter_review, hiring_manager, profile, review`. Intake and company research use the browser and share one browser lane (limit 1); every later stage reads saved files and needs no browser. `recruiter_review` runs the recruiter screen (see "Recruiter screen, then hiring manager" below) before `hiring_manager`/`profile`/`review` ever start — it needs only the posting and the base CV, not a chosen hiring-manager persona. The order is the user's choice (company first); it is the `DEFAULT_STAGES` list in `scripts/pipeline.py` if it ever needs changing.
 
 Create `<run>/<job-id>/reviews/` and `<run>/<job-id>/cv/` for each job. Create one task per job in the task list and keep it current. Pass `base_cv` to every stage that needs the CV.
 
@@ -50,13 +50,16 @@ Repeat until nothing is running and `next` returns nothing:
 | `intake` | `posting-intake` | browser |
 | `job_screen` | `job-screener` | llm |
 | `company` | `company-screener` | browser |
+| `recruiter_review`, `recruiter_review#N` | `persona-reviewer` (`persona_id: recruiter`) | llm |
+| `recruiter_tailor#N` | `cv-tailor` | llm |
+| `recruiter_approval#N` | none: you handle it (Step 4) | human |
 | `hiring_manager` | `hiring-manager-identifier` | llm |
 | `profile` | `jd-profiler` | llm |
 | `review`, `review#N` | `persona-reviewer` | llm |
 | `tailor#N`, `finalize` | `cv-tailor` | llm |
 | `approval#N` | none: you handle it (Step 4) | human |
 
-A claimed item in the `human` lane (`approval#N`) has no agent and will never produce a completion notification: route it to Step 4 in the same pass instead of waiting for one. "Nothing is running" in this loop's exit condition means no *agent* task is in flight; claimed `approval#N` items waiting for you are expected and are resolved by Step 4, not by further polling.
+A claimed item in the `human` lane (`approval#N`, `recruiter_approval#N`) has no agent and will never produce a completion notification: route it to Step 4 in the same pass instead of waiting for one. "Nothing is running" in this loop's exit condition means no *agent* task is in flight; claimed human-lane items waiting for you are expected and are resolved by Step 4, not by further polling.
 
 3. On each completion notification, parse the `RESULT` block and record it:
    - **Intake `status: done` -> open the posting folder (see "Posting folder and handoff") before anything else.** If it is a duplicate, the job ends there.
@@ -65,7 +68,7 @@ A claimed item in the `human` lane (`approval#N`) has no agent and will never pr
    - `status: done` otherwise -> `$PIPE finish ... --result done`. Store useful values with `$PIPE set` (`company`, `position` after intake; `persona_id`, `persona_file`, `hm_title`, `hm_confidence`, `persona_gap` after the hiring-manager stage; `flags`).
    - `status: needs_input` -> `finish --result needs_input` (see Step 4).
    - `status: error`: for `login_wall` (session expired), `captcha` or `verification`, the browser lane is stuck and the agent has left the page open in the visible browser. Ask the user to sign in again or complete the CAPTCHA or verification step in that window, never by typing credentials for them, then `$PIPE retry` the stage once they confirm. If they would rather not, `gate_fail` that job (`skipped:<stage>`). `browser.on_captcha_or_login_wall: skip_job` skips without asking. Other browser jobs wait in the lane meanwhile; LLM-lane work for other jobs continues. Any other error: `retry` once, then ask.
-   - `review` results: apply Step 3 immediately for that job.
+   - `review`/`recruiter_review` results (and their `#N` continuations): apply Step 3 immediately for that job.
    - **Log every completed stage as one line in the job's handoff file** (see below), whatever its outcome.
 4. After **every** completion call `next` again; newly runnable work for other jobs may already be waiting.
 
@@ -73,13 +76,25 @@ The `llm` lane runs several jobs in parallel; the `browser` lane runs one at a t
 
 ## Step 3: Review outcome (per job, as soon as its verdict arrives)
 
-Round 1 reviews the base CV. `review#N` reviews the tailored draft after round N-1's tailoring.
+Every job runs **two** review/tailor loops back to back, against the recruiter persona first and the hiring-manager persona second, sharing one continuous round counter and one working draft (`<job_dir>/cv/draft-cv.<ext>`) — see "Recruiter screen, then hiring manager" below. Round 1 of the whole job (`recruiter_review`) reviews the base CV; every later `review#N`/`recruiter_review#N` reviews the tailored draft after round N-1's tailoring, whichever phase it belongs to.
+
+**Recruiter screen** (`recruiter_review`, `recruiter_review#N`):
+
+- `INTERVIEW` -> the recruiter would forward it. `$PIPE finish ... --result done`, `set rounds` to the round this verdict was on (so the hiring-manager phase, and the final tracker row, count from the true total rather than assuming the recruiter screen took exactly one round), and log one line; do **not** append anything — `hiring_manager` is already the next stage in the default list, so the scheduler moves on by itself.
+- `PASS` and round < `cv.max_rounds` -> `$PIPE append --job J --stages recruiter_tailor#N,recruiter_approval#N,recruiter_review#N` (N = next round number) and `set rounds`.
+- `PASS` at `cv.max_rounds`, or the same concerns repeating or contradicting across rounds: stop looping. Say plainly that the CV cannot honestly answer a live recruiter concern (a real gap, not wording) and ask whether to **proceed to the hiring manager anyway** (the recruiter-phase concerns are recorded as unresolved and carried into the handoff), continue another recruiter round, or drop the job. Do not keep rewording. "Proceed anyway" is a gate override, not a skip: `$PIPE finish --job J --stage recruiter_review(#N) --result done --note "user chose to proceed past the recruiter screen"`, `$PIPE set --key recruiter_override --value "<unresolved concerns>"`, log the decision — the job still continues into `hiring_manager` normally.
+
+**Hiring-manager persona review** (`review`, `review#N`), once the recruiter screen has cleared or been overridden:
 
 - `INTERVIEW` -> `$PIPE append --job J --stages finalize`. `cv-tailor` in final mode packages the result into the job's posting folder.
 - `PASS` and round < `cv.max_rounds` -> `$PIPE append --job J --stages tailor#N,approval#N,review#N` (N = next round number) and `set rounds`.
 - `PASS` at `cv.max_rounds`, or the same concerns repeating or contradicting across rounds: stop looping for this job. Say plainly that the CV cannot honestly answer a live fear (a real experience gap, not wording) and ask whether to **finalize anyway** (the user applies with this version despite PASS), continue another round, or drop. Do not keep rewording.
 
-**The verdict is advice, not a gate on the user.** The user may decide to apply with the tailored CV even on PASS, at any point: after any review, at an approval, or later in a new session. When they say so, run `$PIPE skip-rest --job J`, then `$PIPE append --job J --stages finalize`. Finalize uses the latest draft (`<job_dir>/cv/draft-cv.docx`), or a copy of `base_cv` if no tailoring happened yet, and the handoff records `override` and the unresolved concerns. Never refuse, lecture, or re-run the review to talk them out of it.
+**The verdict is advice, not a gate on the user, in either phase.** The user may decide to apply with the tailored CV even on a recruiter PASS or a hiring-manager PASS, at any point: after any review, at an approval, or later in a new session. When they say so, run `$PIPE skip-rest --job J`, then `$PIPE append --job J --stages finalize`. Finalize uses the latest draft (`<job_dir>/cv/draft-cv.docx`), or a copy of `base_cv` if no tailoring happened yet, and the handoff records `override` and the unresolved concerns from whichever phase was skipped. Never refuse, lecture, or re-run the review to talk them out of it.
+
+### Recruiter screen, then hiring manager
+
+`recruiter_review` always uses `persona_id: recruiter` (resolved by id, per `references/stage-prompts.md` — never through `hiring-manager-identifier`, which has not run yet). It needs no JD fear-map or DISC read either: `05-profile.md` does not exist this early, and `persona-reviewer` already falls back to the persona's own `default_fears`/`default_disc` when it is missing, which is the normal case here. The recruiter screen and the hiring-manager review are otherwise identical in mechanics (same round counter, same draft file, same tailor/approval/review loop shape) — only the stage-id prefix, the persona, and what happens after INTERVIEW differ (continue to `hiring_manager` vs. `finalize`).
 
 ## Step 4: Human gates
 
@@ -94,12 +109,12 @@ Everything the user must decide happens here, in the main conversation, while ba
 4. Skip -> `$PIPE finish ... --result gate_fail --note "user decision: <reason>"`, log the decision as one line (the findings are already in `company-screening-summary.md`), set the handoff status to `skipped: company (your decision)` and the record outcome to `skipped:company`, and write the tracker row (`outcome: skipped:company`).
 Companies the screener cleared are never put to the user.
 
-**Tailor needs input** (`blocked` stage `tailor#N`):
+**Tailor needs input** (`blocked` stage `tailor#N` or `recruiter_tailor#N`):
 1. Show the questions from the `RESULT`, numbered, grouped by job, each with which concern it serves. Ask in plain text so the user can answer freely; offer "no evidence for this" per question.
 2. Do **not** touch `experience-collection.md`. Write the answers to this posting's own `<posting_dir>/user-answers.md` under a `## Round N` heading, one block per answer with an id (`ANS-N-1`, ...), the question, and the user's words verbatim (record only what they said; "no evidence" answers too). Below each answer, add a ready-to-paste entry in the collection's entry format, so the user can add it to their collection themselves if they want it available for future jobs.
 3. `$PIPE resolve` the stage. Re-dispatch the tailor with `answers_file: <posting_dir>/user-answers.md` and `accepted_gaps` (concerns the user said they cannot evidence).
 
-**Approval** (`approval#N`, you handle it):
+**Approval** (`approval#N` or `recruiter_approval#N`, you handle it):
 1. Show this round's section of `cv-tailoring-history.md`: the changes (change | concern | source), the "Removed or merged for format" list, and any `open` rule from its rules check (page count included). Send the draft with SendUserFile.
 2. Ask: approve, or corrections. If the user edits the file themselves, use their version. If they give corrections in chat, apply them to the draft with the Word-editing skill (its registered name may be a bare `docx` or a namespaced form such as `anthropic-skills:docx`; check your available-skills listing for the exact name); any new fact they state is recorded in `<posting_dir>/user-answers.md` under `## Round N corrections` the same way, never in the collection.
 3. `$PIPE finish ... --result done`. The next stage is the review of the corrected draft.
@@ -145,7 +160,7 @@ When it returns:
 - `$PIPE complete --job J`; log the final decision as one line; set status to `ready` and the record outcome to `ready` (or `ready-override`); upsert the tracker row (`$PIPE track --file <workspace>/<tracker_file> --url U --set outcome=ready company=... position=... persona=... hm_title=... hm_confidence=... rounds=... verdict=<INTERVIEW|PASS> folder=<posting_dir> flags=...`). Use `outcome=ready-override` when the user applied despite PASS.
 - Send the CV files and `handoff.md` with SendUserFile.
 
-Finish with a short report: one table (job | outcome | reason or folder), then jobs needing the user (open questions, gaps, `persona_gap`, inferred hiring managers), if the user gave facts in chat, say they are saved in that posting's `user-answers.md` with ready-to-paste entries they can add to `experience-collection.md` themselves, then one next step. For jobs left at PASS, say they can be finalized with the current CV on request. Add a `Sources:` line only if you cited web pages yourself.
+Finish with a short report: one table (job | outcome | reason or folder), then jobs needing the user (open questions, gaps, `persona_gap`, inferred hiring managers, `recruiter_override`), if the user gave facts in chat, say they are saved in that posting's `user-answers.md` with ready-to-paste entries they can add to `experience-collection.md` themselves, then one next step. For jobs left at PASS (recruiter or hiring-manager), say they can be finalized with the current CV on request. Add a `Sources:` line only if you cited web pages yourself.
 
 A closed job can be revived on request: `$PIPE reopen --job J` (a gate override is recorded), then continue the loop.
 
@@ -153,7 +168,7 @@ A closed job can be revived on request: `$PIPE reopen --job J` (a gate override 
 
 - **No fabrication.** CV content comes only from the base CV and confirmed experience-collection entries. If a fear cannot be answered honestly, say so; do not spin.
 - **Read-only browsing.** Never click Apply, send messages, connection requests, or follow anything. This plugin prepares applications; it never submits them.
-- **No analysis of unwanted companies.** Postings are analysed (job screen, hiring manager, profile, CV review) only after the company is cleared automatically or the user chose to proceed.
+- **No analysis of unwanted companies.** Postings are analysed (job screen, recruiter screen, hiring manager, profile, CV review) only after the company is cleared automatically or the user chose to proceed.
 - **Never type credentials.** The user signs in themselves in the visible browser. Treat the browser profile like a password.
 - **Be gentle with the sites.** One browser lane, paced page loads, `max_pages_per_job`. Automated browsing can violate a site's terms and can get an account restricted; mention this once during setup, not on every run.
 - **Hiring-manager data** is professional and public only. No personal profiling of named people.
