@@ -6,6 +6,8 @@ A persona is **data, not code**: one markdown file describing a hiring manager's
 
 Every job runs a review against the `recruiter` persona before any hiring-manager-specific work starts: `process-job-postings` dispatches `persona-reviewer` with `persona_id: recruiter` right after the job screen, against the base CV, and only moves on to hiring-manager identification and tailoring once that review reaches INTERVIEW (or you choose to proceed past it). `recruiter` is always resolved by id — the resolution order below, `personas.default_id` and `personas.size_fallback` never select it, and it is excluded from the persona choices `setup` offers for `personas.default_id`.
 
+The recruiter's timeline-related fears (gaps, short tenures) are calibrated against `<workspace>/job-market-overview.md` when it exists — current hiring pace and norms for your own market, built and refreshed by `job-market-researcher`, not a fixed assumption baked into the persona file. See the top-level README's "Things to know."
+
 ## How a hiring-manager persona gets chosen (per job, after the recruiter screen)
 
 1. The `hiring-manager-identifier` agent finds the hiring manager's title (posting text, then the LinkedIn hiring-team panel, then a level-and-company-size inference).

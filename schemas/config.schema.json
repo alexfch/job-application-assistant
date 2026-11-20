@@ -757,6 +757,25 @@
           "default": "tracker.csv"
         }
       }
+    },
+    "job_market_overview": {
+      "type": "object",
+      "description": "Controls <workspace>/job-market-overview.md: current hiring-market research (pace, layoffs, typical active-search length, tenure norms) scoped to your own country, target function, seniority and industries, which the recruiter persona reads to judge CV gaps and tenure against real conditions instead of a fixed assumption.",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Set to false to skip building or refreshing it; reviews then fall back to each persona's own default, market-uncalibrated assumptions."
+        },
+        "refresh_months": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 24,
+          "default": 6,
+          "description": "Rebuild the overview once it is this many months old. Checked once per run, before any job's stages - never per job, never per posting."
+        }
+      }
     }
   }
 }

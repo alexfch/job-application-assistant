@@ -100,3 +100,7 @@ pipeline:
 
 tracking:
   tracker_file: tracker.csv
+
+job_market_overview:            # recruiter calibration: current hiring pace, gap/tenure norms for your market
+  enabled: true
+  refresh_months: 6

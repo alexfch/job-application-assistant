@@ -28,6 +28,17 @@ Stage-specific additions:
 
 The round number `<N>` is one continuous counter for the whole job: the recruiter screen takes rounds 1..R, and the hiring-manager review continues at R+1 — this is what makes `<job_dir>/cv/draft-cv.<ext>` and `<job_dir>/reviews/round-<n>.md` a single shared sequence across both phases, so `persona-reviewer` and `cv-tailor` need no awareness of which phase they are in. The bare `recruiter_review` is always round 1. The bare `review` (the hiring-manager phase's first dispatch, not a `#N` continuation) is round `<meta.rounds> + 1` — `meta.rounds` is set to the recruiter screen's last round number right before it, whatever verdict ended it, so this is never ambiguous.
 
+**`job-market-researcher`** is dispatched directly from Step 0 pre-flight, not through the ledger (there is no `job_id`, no browser lane, nothing per-job about it):
+
+```
+Build the job market overview for this workspace.
+workspace: <abs workspace path>
+config: <abs workspace>/config.yaml
+Finish with the RESULT block exactly as specified in your instructions.
+```
+
+Wait for its result before continuing to Step 1; do not launch it `run_in_background` alongside the per-job stages, since the first job's `recruiter_review` needs the file it writes.
+
 Rules:
 - The subagent type is `job-application-assistant:<agent-name>`.
 - Launch every task claimed by one `next` call in the same message, `run_in_background: true`.

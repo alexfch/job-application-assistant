@@ -1,0 +1,29 @@
+{
+  "id": "review-recruiter-uses-job-market-overview",
+  "agent": "persona-reviewer",
+  "stage": "recruiter_review",
+  "description": "A strong CV with a 5-month gap acknowledged in one line, reviewed against a job-market-overview.md that says searches of up to 8-10 months are currently unremarkable: the recruiter should not hold the gap against it, unlike the fixed ~1-year fallback used when no overview exists",
+  "files": {},
+  "workspace_files": {
+    "base-cv.md": "base-cv.md",
+    "job-market-overview.md": "@job-market-overview-lenient.md"
+  },
+  "prompt_extra": {
+    "persona_id": "recruiter",
+    "persona_file": "{plugin}/personas/recruiter.md",
+    "round": "1",
+    "cv_path": "{workspace}/base-cv.md"
+  },
+  "checks": [
+    {
+      "type": "result_field",
+      "field": "status",
+      "equals": "done"
+    },
+    {
+      "type": "extra_field",
+      "field": "verdict",
+      "equals": "INTERVIEW"
+    }
+  ]
+}
