@@ -49,7 +49,30 @@ You do **not** create the base CV or write the experience entries. Ask the user 
 
 Check whether the base CV is in place. If it is not yet, say so and continue; the first run will stop and remind them. If it is there, you may pre-fill `candidate` fields in the config from it, confirming each with the user.
 
-## 4. Browser sign-in
+## 4. Document tooling
+
+The pipeline renders the CV to check page counts and to export the final PDF; it does this through LibreOffice headless (`soffice`), never by driving Microsoft Word, which is sandboxed on macOS and will leave scratch documents open or block on a file-access prompt.
+
+1. Check `which soffice`. If missing, tell the user it is required — without it, every run's page-count check and PDF export will fail — and ask whether to install it now with:
+   ```
+   brew install --cask libreoffice
+   ```
+   Only run it after they say yes; if they decline, tell them the pipeline will refuse to run until it's installed (`process-job-postings` checks again at its own pre-flight).
+2. Check `which pandoc`. If missing, ask the same way before running:
+   ```
+   brew install pandoc poppler
+   ```
+   (this also installs `pdftoppm`, used for visual page QC). If the user has `python-docx` instead (`python3 -c "import docx"` succeeds), pandoc is optional — mention that but still offer it, since it's the more reliable path.
+3. If any install fails or the user prefers to do it themselves, tell them the exact commands above and move on; do not block the rest of setup on it.
+4. **Font rendering (macOS only, after `soffice` is confirmed installed):** `which soffice` only proves the binary exists, not that it renders fonts correctly — on macOS, LibreOffice's headless mode can fail to see the system font folders and silently substitute a fallback font (for example the CV's real Helvetica coming out as Linux Libertine in the PDF), which throws off the page count the `cv-tailor` fit loop relies on, and `fc-list` (used by the same fit-check step) misreports installed fonts for the identical reason. Skip this item entirely when `uname -s` is not `Darwin`.
+   - Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/check_fonts.py probe --font Helvetica` (use a font actually in the user's base CV if you know it by now; Helvetica is a reasonable default otherwise). If `result.matched` is `true`, fonts render correctly already — say nothing further and skip the rest of this item.
+   - If `matched` is `false` (or the probe errors because `pdffonts` is missing — see item 2), tell the user plainly what was found (`result.found`) versus what was expected, and that tailored CV page counts could be wrong until this is fixed. Ask whether to apply a fix that's local to this project only.
+   - On yes: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/check_fonts.py write-fontconfig --path <root>/.fontconfig/fonts.conf`, then re-probe with `--fontconfig-file <root>/.fontconfig/fonts.conf` to confirm `matched` is now `true`.
+     - **Confirmed:** `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/check_fonts.py set-env --settings <root>/.claude/settings.local.json --key FONTCONFIG_FILE --value <root>/.fontconfig/fonts.conf` (this only adds/updates that one key; it never touches any other setting in that file). Tell the user this applies to every Bash command in this project from now on, a new session may be needed for it to take effect, and it can be undone by deleting the `FONTCONFIG_FILE` entry.
+     - **Still not matched after the fix:** do not retry further. Tell the user plainly that PDFs may not visually match their Word file's exact font, that page counts are therefore an approximation, and that this is a LibreOffice/macOS limitation rather than anything about their CV.
+   - On no: tell the user the pipeline will still run, but tailored CV page counts and PDF fonts may not match the original until this is fixed; `process-job-postings` will remind them at its own pre-flight.
+
+## 5. Browser sign-in
 
 State once: automated browsing can breach a site's terms and may get an account restricted; the plugin is read-only and paced, but the risk is the user's to accept. The browser profile holds live sign-in cookies, so keep it out of git and cloud sync.
 
@@ -57,7 +80,7 @@ State once: automated browsing can breach a site's terms and may get an account 
 - **Providers `claude-in-chrome` / `built-in-browser`:** these reuse a browser the user is already signed into. Confirm the sign-in on each site there and verify the same way.
 - To add a site later, append it to `browser.sites` (id, domain, login_url) and sign in again.
 
-## 5. Finish
+## 6. Finish
 
 1. Offer `git init` in the workspace so changes are tracked; do it only if the user agrees.
 2. Write `.setup.json` with the date and plugin version.

@@ -170,6 +170,26 @@ class RecruiterPhaseTests(unittest.TestCase):
         self.assertEqual(stages_of(picked), [("job-001", "recruiter_approval#2")])
         self.assertEqual(picked[0]["lane"], "human")
 
+    def test_recruiter_pass_loop_runs_before_hiring_manager_in_the_real_default_stages(self):
+        """Regression: with the FULL default stage list (hiring_manager/profile/review already
+        queued after recruiter_review), appending the recruiter tailoring loop must not let
+        hiring_manager jump ahead of it. The single-stage fixture above can't catch this because
+        it has nothing queued after recruiter_review to jump ahead."""
+        state = pipeline.init_state(["a"])  # DEFAULT_STAGES: intake, company, job_screen,
+        # recruiter_review, hiring_manager, profile, review
+        for stage_id in ("intake", "company", "job_screen", "recruiter_review"):
+            pipeline.claim_next(state)
+            pipeline.finish_stage(state, "job-001", stage_id, "done")
+        pipeline.append_stages(state, "job-001", ["recruiter_tailor#2", "recruiter_approval#2", "recruiter_review#2"])
+        self.assertEqual(stages_of(pipeline.claim_next(state)), [("job-001", "recruiter_tailor#2")])
+        pipeline.finish_stage(state, "job-001", "recruiter_tailor#2", "done")
+        self.assertEqual(stages_of(pipeline.claim_next(state)), [("job-001", "recruiter_approval#2")])
+        pipeline.finish_stage(state, "job-001", "recruiter_approval#2", "done")
+        self.assertEqual(stages_of(pipeline.claim_next(state)), [("job-001", "recruiter_review#2")])
+        pipeline.finish_stage(state, "job-001", "recruiter_review#2", "done")
+        # Only now, after the recruiter loop finishes, may hiring_manager start.
+        self.assertEqual(stages_of(pipeline.claim_next(state)), [("job-001", "hiring_manager")])
+
     def test_recruiter_and_hiring_manager_approvals_both_batch_in_the_same_human_lane(self):
         """Two jobs, one stuck at a recruiter approval and the other at a hiring-manager
         approval, must both surface from one `next` call - the human lane does not

@@ -33,6 +33,8 @@ You improve the CV by **re-framing true experience**, never by adding claims, an
 
 **Finding the `docx`/`pdf` skills:** wherever this file says "the `docx` skill" or "the `pdf` skill", that is a description, not the exact string to pass to the Skill tool. Its registered name depends on how this plugin is installed (for example a bare `docx`, or a namespaced form like `anthropic-skills:docx`); check your available-skills listing for the entry that handles Word/PDF editing and call it by that exact name.
 
+**Rendering is LibreOffice-only. Never drive Microsoft Word (AppleScript, Word's own export, or any other automation of the Word application) to render a PDF or count pages.** The `docx` skill's own conversion path already uses headless LibreOffice (`soffice --headless --convert-to pdf`); use that path, or call `soffice` directly, and nothing else. On macOS, Word is sandboxed and automating it can hang on a file-access prompt and leave documents open with no way for you to close them. If `soffice` is unavailable, do not improvise a different renderer: stop with `status: error` and `summary: soffice (LibreOffice) not found, rerun the setup skill's document-tooling check` — `process-job-postings`' pre-flight should have caught this before dispatching you, so this only fires if that gate was skipped.
+
 ## Hard rules
 
 - **Source of truth:** every statement you add or rephrase must trace to the base CV, an entry ID in the experience collection, or an answer ID in `answers_file`. No invented metrics, scope, titles, dates, employers or tools.

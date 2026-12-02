@@ -196,12 +196,20 @@ def retry_stage(state, job_id, stage_id):
 
 
 def append_stages(state, job_id, stage_ids):
+    """Insert the new stages right after the last already-finished stage (i.e. at
+    current_stage's position), not at the end of the list. Completion is strictly
+    left-to-right, so that position is always the first stage that isn't done/skipped
+    yet. Appending at the literal end would let a static stage still queued after the
+    one that triggered this call (e.g. `hiring_manager` after `recruiter_review` in
+    DEFAULT_STAGES) run before the stages being appended now."""
     job = get_job(state, job_id)
     existing = {s["id"] for s in job["stages"]}
     for stage_id in stage_ids:
         if stage_id in existing:
             raise SystemExit("stage %r already exists" % stage_id)
-        job["stages"].append(new_stage(stage_id))
+    stage = current_stage(job)
+    insert_at = job["stages"].index(stage) if stage is not None else len(job["stages"])
+    job["stages"][insert_at:insert_at] = [new_stage(s) for s in stage_ids]
 
 
 def reopen_job(state, job_id):

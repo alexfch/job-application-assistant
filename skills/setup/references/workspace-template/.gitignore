@@ -4,3 +4,7 @@
 .browser-profile/
 .pipeline/
 .DS_Store
+
+# Machine-specific font-rendering workaround (see setup skill, "Document tooling")
+.claude/settings.local.json
+.fontconfig/
