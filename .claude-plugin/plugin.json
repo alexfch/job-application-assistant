@@ -1,6 +1,9 @@
 {
   "name": "job-application-assistant",
   "version": "0.6.0",
+  "author": {
+    "name": "Olexander Bolzhelarskyi"
+  },
   "description": "Takes job-posting links, screens the company and the role against your preferences, runs your CV past a recruiter screen, identifies the likely hiring manager, and tailors your CV until the recruiter and that hiring-manager persona would both invite you to interview. Also builds your experience collection: a team of specialist agents reads your career documents, interviews you, and records your approved, evidence-backed experience for the tailor.",
   "keywords": [
     "job-search",
