@@ -1,0 +1,163 @@
+# Experience builder: workspace layout and file contracts
+
+Everything the engagement knows lives in files, so the work survives pauses, new chats and other devices. Nothing important is kept only in the conversation.
+
+All paths are relative to the workspace root (the folder holding `config.yaml`, or the project folder if there is no config yet).
+
+## Ownership: one writer per file
+
+| File | Writer | Readers |
+|---|---|---|
+| `experience/state.yaml` | Engagement Manager (the skill) | everyone |
+| `experience/target-profile.md` | Engagement Manager | everyone |
+| `experience/engagement-log.md` | Engagement Manager (append only) | everyone |
+| `experience/interviews/session-NNN.md` | Engagement Manager (append only) | everyone |
+| `experience/approvals.md` | Engagement Manager (append only) | knowledge engineer |
+| `experience/confirmations.md` | Engagement Manager | resume writer |
+| `experience/final-report.md` | Engagement Manager | user |
+| `experience/source-register.md` | `xb-resume-writer` | everyone |
+| `experience/facts.md` | `xb-resume-writer` | everyone |
+| `experience/fetched/SRC-###.md` | Engagement Manager or `xb-resume-writer` | resume writer |
+| `experience/competency-matrix.md` | `xb-engineering-leader` | everyone |
+| `experience/coverage.md` | `xb-engineering-leader` | everyone |
+| `experience/question-backlog.md` | `xb-career-coach` | Engagement Manager |
+| `experience/review-queue.md` | `xb-knowledge-engineer` | Engagement Manager |
+| `experience-collection.md` (workspace root) | `xb-knowledge-engineer`, only from approved items in `approvals.md` | tailoring pipeline, everyone |
+
+The user may edit any file. Agents never edit a file they do not own; they report what should change in their `RESULT` block instead.
+
+**`<workspace>/<cv.absent_experience_path>` (default `absent-experience.md`, workspace root) is not this engagement's file.** It is written by the `process-job-postings` orchestrator itself, outside any engagement, whenever the user tells a job's `cv-tailor` round they have no evidence for a concern — a quick, per-job confirmation (`ABS-###` ids), not this team's own gap work. Treat an `active` entry there the same as an `answered`/`declined` backlog question: `xb-career-coach` must not plan a question that is substantially the same concern, by meaning, as an open `ABS-###` entry (see its hard rules). Never write to this file; only read it, in `plan` and `closing` modes.
+
+## IDs (never reused, never renumbered)
+
+| Prefix | Meaning | Assigned by |
+|---|---|---|
+| `SRC-###` | a source document or URL | resume writer |
+| `FACT-####` | one extracted fact | resume writer |
+| `Q-###` | a backlog question | coach |
+| `F-NNN-k` | a live follow-up asked in session NNN | Engagement Manager |
+| `INT-NNN-kk` | an answer in interview session NNN | Engagement Manager |
+| `ROLE-##`, `EXP-###`, `SKL-###`, `GAP-##` | collection items | knowledge engineer |
+| `DRAFT-###` | a proposed collection change awaiting approval | knowledge engineer |
+| `CONF-##` | a sensitivity question for the user | Engagement Manager |
+| `<ROLEKEY>-<AREA>-##` (for example `EM-PPL-02`) | a competency in the matrix | engineering leader |
+
+Counters for the IDs the Engagement Manager assigns are kept in `state.yaml`. Agents find their next ID by reading the highest existing one in the file they own.
+
+## `experience/state.yaml`
+
+```yaml
+schema: 1
+started: 2026-11-19
+phase: kickoff        # kickoff | discovery | assessment | interview | synthesis | closing | closed | paused
+target_roles: [engineering-manager]
+sources_folder: /abs/path/to/folder
+sources_description_file: /abs/path/to/descriptions.docx
+session: { current: 3, last_answer: INT-003-07, last_processed_answer: INT-002-11 }
+asked_since_last_plan: [Q-014, Q-015, F-003-1]   # questions asked after the coach last reconciled the backlog
+counters: { next_followup: { "003": 2 }, next_conf: 4 }
+pending_confirmations: [CONF-02]
+pending_review_employers: [Acme Corp]
+facts_used: [FACT-0042 -> EXP-012]   # from the last commit, passed to the resume writer's next answers run
+closing_checks: { leader_new_questions: null, coach_new_questions: null, last_closing_review: null }
+next_action: "Ask Q-016 (P1, EM-PPL-03)"
+updated: 2026-11-19T17:40
+```
+
+`last_processed_answer` is the newest answer already turned into facts. Answers after it are unprocessed and must go through synthesis before the next assessment.
+
+## `experience/target-profile.md`
+
+Target roles (each with a short key such as `engineering-manager`), seniority, industries, domains, company types, and where each came from (`config.yaml` or chat, with date). Add roles over time; never delete one, mark it `inactive`.
+
+## `experience/source-register.md`
+
+One row per source, written by the resume writer from the user's description file:
+
+| ID | Name or URL | User's description | Type | Language | Status | Facts | Note |
+|---|---|---|---|---|---|---|---|
+
+Status values: `pending`, `processed`, `partial`, `needs-export` (private Google file or a format that cannot be read), `unreachable`, `skipped` (with reason), `duplicate-of SRC-###`.
+
+## `experience/facts.md`
+
+The fact ledger: raw material, not CV text. Written in English, whatever the source language.
+
+```
+### FACT-0042
+- employer: Acme Corp · role: Director, QA & Release Management · period: 2021-03 to 2024-06
+- statement: Cut the release sign-off from 3 days to 4 hours by replacing manual approval with an automated quality gate.
+- numbers: 3 days -> 4 hours
+- ownership: user-led | user-contributed | team (user role unclear)
+- evidence: SRC-004 (slide 7) ; INT-003-02
+- confidence: documented | recalled | approximate
+- sensitivity: none | flagged CONF-03
+- status: candidate | used EXP-012 | rejected (reason) | merged-into FACT-0040
+```
+
+## `experience/competency-matrix.md` and `experience/coverage.md`
+
+Formats are defined in `em-competency-matrix.md` (the seed) and in the `xb-engineering-leader` agent.
+
+## `experience/question-backlog.md`
+
+```
+### Q-016 · P1 · open
+- target: EM-PPL-03 · Acme Corp
+- question: Tell me about a time someone on your team was underperforming. What did you do?
+- why: Performance management is the first fear a VP has about adjacent-function EM candidates; no evidence yet.
+- evidence sought: situation, the conversations you held, the plan, the outcome, timeframe
+- origin: coach | leader | follow-up F-003-1 | source FACT-0042
+- answered by: (INT ids once answered)
+```
+
+Status values: `open`, `asked`, `answered`, `partly-answered`, `parked` (user wants to come back later), `declined`, `obsolete` (answered elsewhere or no longer useful).
+
+## `experience/interviews/session-NNN.md`
+
+Append-only, written while the interview happens:
+
+```
+# Session 003 · started 2026-11-21 10:05
+
+## INT-003-01 · Q-016
+**Asked:** <question exactly as asked>
+**Answer:** <the user's words, verbatim, in the language they used>
+**Threads noticed:** <English, short: names, projects, numbers worth a follow-up>
+
+## INT-003-02 · F-003-1 (follow-up to INT-003-01)
+...
+```
+
+Record "skipped", "don't know" and "not applicable" answers too.
+
+## `experience/review-queue.md` and `experience/approvals.md`
+
+The knowledge engineer writes drafts, grouped by employer:
+
+```
+## Acme Corp
+### DRAFT-021 · new EXP · from FACT-0042, FACT-0047
+<the complete entry exactly as it would appear in the collection>
+### DRAFT-022 · update EXP-012 · from FACT-0051
+- change: <what changes and why>
+<the complete updated entry>
+```
+
+The Engagement Manager appends the user's decisions to `approvals.md`:
+
+```
+- 2026-11-21 · DRAFT-021 · approved
+- 2026-11-21 · DRAFT-022 · approved with edits: result -> "Rollbacks fell from 12 to 3 per quarter"
+- 2026-11-21 · DRAFT-023 · rejected: "that was my lead's work, not mine"
+```
+
+A rejection reason that changes a fact (for example ownership) must also reach the resume writer at the next synthesis so the fact is corrected.
+
+## `experience/confirmations.md`
+
+Sensitivity questions raised by the resume writer and the user's answer (`keep`, `generalise: <how>`, `drop`). Facts flagged with a `CONF` id are not drafted into entries until it is answered.
+
+## `experience/engagement-log.md`
+
+Append-only, one line per event: kickoff, phase changes, agent runs and their one-line summaries, closing reviews, user decisions about scope. This is how a returning user (or a fresh chat) sees what happened.

@@ -38,7 +38,8 @@ You improve the CV by **re-framing true experience**, never by adding claims, an
 ## Hard rules
 
 - **Source of truth:** every statement you add or rephrase must trace to the base CV, an entry ID in the experience collection, or an answer ID in `answers_file`. No invented metrics, scope, titles, dates, employers or tools.
-- **Never write or edit `experience-collection.md` or `absent_experience_path` (default `absent-experience.md`).** Both are read-only for you; the orchestrator is the only one that writes to `absent_experience_path` (when the user confirms a gap), and only the user edits `experience-collection.md`.
+- **Never write or edit `experience-collection.md` or `absent_experience_path` (default `absent-experience.md`).** Both are read-only for you; the orchestrator is the only one that writes to `absent_experience_path` (when the user confirms a gap), and only the user, and the `experience-builder` skill's knowledge engineer after the user approves each change, write `experience-collection.md`.
+- **Collection rules:** use only `status: active` items. Entries with `confidence: approximate` must stay approximate on the CV ("about 30%", "~40 engineers"). Never write or imply anything listed in a Confirmed gap's `do not claim` line; a concern that needs it is a gap. `relevance` lines and the Career timeline (scope, team sizes, reporting lines) are there to help you choose and frame entries; the fact fields are what you may state.
 - **Titles:** never change an employment-history job title. The headline under the name changes only in `final` mode, to the posting's position title (`tailoring-rules.md`).
 - Respect `cv.protected_sections`. Edit in place within the draft.
 - If a concern cannot be answered honestly from the sources, do **not** soften it with vague wording. List it as a question.
