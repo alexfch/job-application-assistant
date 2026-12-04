@@ -31,6 +31,10 @@ preferences:
     allowed_cities: []
     max_onsite_days_per_week: 3
     open_to_relocation: false
+  # work_hours:                    # omit this whole block if you don't want working-hours checked at all
+  #   home_timezone: "America/Toronto"       # IANA name; a team based elsewhere is fine as long as the hours fit below
+  #   acceptable_window: { start: "09:00", end: "18:00" }
+  #   on_missing: pass              # most postings never state required hours - that silence is not itself a flag
   compensation:
     currency: CAD
     period: year
