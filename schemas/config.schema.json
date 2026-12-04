@@ -609,6 +609,11 @@
           "type": "string",
           "default": "experience-collection.md"
         },
+        "absent_experience_path": {
+          "type": "string",
+          "default": "absent-experience.md",
+          "description": "Confirmed gaps: concerns you have told the plugin you cannot evidence. cv-tailor checks experience_collection_path first (a 'yes'), then this file (a confirmed 'no'), before asking you anything; it writes a new entry here itself whenever you answer a gap question with 'no evidence for this'. You can also edit it yourself."
+        },
         "filename_pattern": {
           "type": "string",
           "default": "{candidate}. {position}",
