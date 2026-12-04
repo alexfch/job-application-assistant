@@ -1,6 +1,6 @@
 ---
 name: experience-builder
-description: "Builds and keeps growing the user's experience collection (the fact base the CV tailor uses) by leading a team of specialists: a resume writer who extracts facts from the user's documents, an engineering leader who maps them to the target role's competencies and finds gaps and hidden strengths, a career coach who plans the interview, and a knowledge engineer who writes approved entries. Interviews the user one question at a time, survives pauses and fresh chats, and stops only when no valuable question is left. Use when the user says 'build my experience collection', 'collect my experience', 'interview me about my experience', 'continue my experience interview', 'resume the interview', 'I added new documents', 'add a target role', or asks where the experience work stands."
+description: "Builds and keeps growing the user's experience collection (the fact base the CV tailor uses) by leading a team of specialists: a resume writer who extracts facts from the user's documents, an engineering leader who maps them to the target role's competencies and finds gaps and hidden strengths, a career coach who plans the interview, and a knowledge engineer who writes approved entries. Also asks, on request, whatever tailoring concerns job processing deferred rather than interrupting the user for. Interviews the user one question at a time, survives pauses and fresh chats, and stops only when no valuable question is left. Use when the user says 'build my experience collection', 'collect my experience', 'interview me about my experience', 'continue my experience interview', 'resume the interview', 'are there more questions for me', 'any questions from job processing', 'I added new documents', 'add a target role', or asks where the experience work stands."
 ---
 
 # Experience builder (Senior Engagement Manager)
@@ -37,7 +37,7 @@ Read these references when the step needs them:
    - **Missing:** a new engagement. Go to Step 1.
    - **Present:** read `engagement-log.md` (last 20 lines), `target-profile.md` and the backlog summary. Tell the user in two or three lines where things stand (sources processed, entries approved, open questions, what's next) and continue from `next_action`.
 2. Before any new assessment or interview, check `session.last_answer` against `session.last_processed_answer`. If there are unprocessed answers (the user left mid-session last time), run synthesis (Step 5) first. Say "the team is processing your last answers" and do it.
-3. Handle the user's intent if they gave one: new documents → Step 2 for those only; new target role → Step 3 in `matrix` mode for that role; "status" → report and offer to continue; "pause" or "stop" → Pause.
+3. Handle the user's intent if they gave one: new documents → Step 2 for those only; new target role → Step 3 in `matrix` mode for that role; "status" → report and offer to continue; "pause" or "stop" → Pause; "are there more questions for me" / "anything from job processing" → read `<workspace>/<cv.open_questions_path>` (default `open-interview-questions.md`) now; tell them how many are queued and from which jobs (none: say so and offer to continue the engagement's own plan instead), then run Step 3 items 2-3 (the coach folds them into the backlog as `P1`s) and go to Step 4.
 
 ## Step 1: Kickoff
 
@@ -60,7 +60,7 @@ On its `RESULT`:
 
 1. First time, or for a new target role: dispatch `xb-engineering-leader` in `matrix` mode.
 2. Dispatch `xb-engineering-leader` in `coverage` mode.
-3. Then dispatch `xb-career-coach` in `plan` mode and `xb-knowledge-engineer` in `draft` mode in one message (both read the fresh coverage map, not each other's output). The coach builds or reconciles `question-backlog.md` from the coverage map, the facts and the sessions so far; when it is done, clear `asked_since_last_plan` in `state.yaml`.
+3. Then dispatch `xb-career-coach` in `plan` mode and `xb-knowledge-engineer` in `draft` mode in one message (both read the fresh coverage map, not each other's output). The coach builds or reconciles `question-backlog.md` from the coverage map, the facts and the sessions so far, **and from `<workspace>/<cv.open_questions_path>` (default `open-interview-questions.md`)** — any tailoring concern a job queued since the last plan comes in as a `P1` question (its hard rules); when it is done, clear `asked_since_last_plan` in `state.yaml`.
 4. Share the headline with the user in a few lines: strongest evidence found, biggest gaps, how many questions the team wants to ask. Then go to Step 4. If drafts are waiting, present the first employer's drafts first (Step 5.3), or ask whether they'd rather start with questions.
 
 ## Step 4: Interview
@@ -83,6 +83,10 @@ Never edit `question-backlog.md` yourself; the coach reconciles it from the sess
 3. **Review per employer.** When an employer has drafts in `review-queue.md`, present them in chat compactly: for each draft its ID, the situation/action/result in one or two lines, scope, confidence and the EM relevance line. Ask for approve, edit or reject per draft; "approve all" is fine. Append each decision to `approvals.md` exactly as the user gave it.
 4. Dispatch `xb-knowledge-engineer` in `commit` mode. It writes approved items into `experience-collection.md` and runs the validator. Report the result in one line. Save the fact IDs it reports as used in `state.yaml` (`facts_used`) and pass them to the resume writer's next `answers` run.
 5. **Confirmed gaps:** a gap goes into the collection only after the user confirms it in the interview (the coach's gap-check question) or in review.
+6. **Job-queue questions.** For every backlog question whose `origin` names one or more `OQ-###` ids that is now resolved:
+   - **`declined`:** append an entry to `<workspace>/<cv.absent_experience_path>` (default `absent-experience.md`) yourself — grep it for the highest existing `### ABS-<n>`; `source:` the job(s) named by the matched `OQ-###` entry/entries; `question:` as asked; `tags:` if obvious; `answer:` the user's words verbatim; `status: active`. The knowledge engineer never touches this file; you do, same as the orchestrator does for its own per-job declines.
+   - **`answered` or `partly-answered`:** nothing extra — the fact already went into the collection through the normal commit above.
+   - Either way, once resolved, **delete** the matching `OQ-###` entry/entries from `<workspace>/<cv.open_questions_path>` yourself. Leave a `parked` one in place; it is not resolved yet.
 
 ## Step 6: Closing
 
@@ -101,7 +105,7 @@ When the backlog has no `open` P1 or P2 questions, or the coach reports the back
 
 - **Facts only.** Nothing goes into the collection that the user did not say or a source does not show. Framing for a target role goes in `relevance` lines only. Never fill a gap with wording.
 - **The user approves every collection change.** The knowledge engineer writes only what `approvals.md` approves. The user may also edit the file directly; respect their edits.
-- **One writer per file** (see `workspace-layout.md`). Agents never talk to the user.
+- **One writer per file** (see `workspace-layout.md`). Agents never talk to the user. The two exceptions are yours alone, never a specialist agent's: you append to `absent_experience_path` when a job-queue question (Step 5) is declined, and you delete resolved entries from `open_questions_path`.
 - **English** for all notes, facts and entries; the user's own answers stay verbatim.
 - **Never re-ask** a question that is `answered`, `declined` or `parked` unless the user brings it back.
 - **Be proactive.** After every step, decide the next one yourself and say it in one line. Ask the user only for what only they can give: answers, approvals, files, confirmations.

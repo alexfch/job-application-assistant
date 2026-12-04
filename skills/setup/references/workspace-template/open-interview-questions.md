@@ -1,0 +1,19 @@
+# Open interview questions
+
+**The plugin writes this automatically.** Whenever a job's `cv-tailor` round hits a concern it cannot answer from `experience-collection.md` or `absent-experience.md`, it is queued here instead of being asked right away - job processing never stops to wait for an answer. Say "build my experience collection" (or "are there more questions for me") and the experience builder will ask these questions, plus its own follow-ups, in the next interview session; based on your answers it updates `experience-collection.md` or `absent-experience.md` itself and removes the entry from here.
+
+This file is a holding pen, not a record: once a question is answered it is deleted, not marked. You can also add an entry yourself (a question you know is coming) or delete one you don't want asked.
+
+## Entry format (copy this block for each entry; the plugin uses this same format when it writes one for you)
+
+```
+### OQ-001 · queued YYYY-MM-DD
+- source: job-<id> (<company> · <position>)
+- question: the concern or fear, as cv-tailor would have asked it
+- evidence_needed: what fact or evidence shape would answer it
+- tags: [people-management, delivery, incident, technical-decision, ambiguity, budget, cross-functional, quality, process]
+```
+
+## Entries
+
+(none yet)

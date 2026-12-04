@@ -81,6 +81,7 @@ personas:
 cv:                              # the base CV is auto-detected: the one file in this folder named *base-cv.docx
   experience_collection_path: experience-collection.md
   absent_experience_path: absent-experience.md   # confirmed "no evidence" answers; the plugin writes to this one itself
+  open_questions_path: open-interview-questions.md   # tailoring questions deferred rather than asked on the spot; the plugin writes to this one itself
   filename_pattern: "{candidate}. {position}"
   output_formats: [docx, pdf]
   max_rounds: 3

@@ -612,7 +612,12 @@
         "absent_experience_path": {
           "type": "string",
           "default": "absent-experience.md",
-          "description": "Confirmed gaps: concerns you have told the plugin you cannot evidence. cv-tailor checks experience_collection_path first (a 'yes'), then this file (a confirmed 'no'), before asking you anything; it writes a new entry here itself whenever you answer a gap question with 'no evidence for this'. You can also edit it yourself."
+          "description": "Confirmed gaps: concerns you have told the experience builder you cannot evidence. cv-tailor checks experience_collection_path first (a 'yes'), then this file (a confirmed 'no'), before treating a concern as a new deferred question. The experience builder writes a new entry here itself when you decline a question from open_questions_path during an interview. You can also edit it yourself."
+        },
+        "open_questions_path": {
+          "type": "string",
+          "default": "open-interview-questions.md",
+          "description": "Tailoring concerns cv-tailor could not answer from experience_collection_path or absent_experience_path. Job processing never stops to ask about them: the orchestrator queues each one here and moves on. Ask the experience builder ('build my experience collection') to go through them; it asks each one plus its own follow-ups, then updates experience_collection_path or absent_experience_path and removes the entry from here. You can also add or delete an entry yourself."
         },
         "filename_pattern": {
           "type": "string",

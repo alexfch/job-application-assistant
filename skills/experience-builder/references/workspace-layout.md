@@ -26,7 +26,10 @@ All paths are relative to the workspace root (the folder holding `config.yaml`, 
 
 The user may edit any file. Agents never edit a file they do not own; they report what should change in their `RESULT` block instead.
 
-**`<workspace>/<cv.absent_experience_path>` (default `absent-experience.md`, workspace root) is not this engagement's file.** It is written by the `process-job-postings` orchestrator itself, outside any engagement, whenever the user tells a job's `cv-tailor` round they have no evidence for a concern — a quick, per-job confirmation (`ABS-###` ids), not this team's own gap work. Treat an `active` entry there the same as an `answered`/`declined` backlog question: `xb-career-coach` must not plan a question that is substantially the same concern, by meaning, as an open `ABS-###` entry (see its hard rules). Never write to this file; only read it, in `plan` and `closing` modes.
+**`<workspace>/<cv.absent_experience_path>` (default `absent-experience.md`, workspace root) and `<workspace>/<cv.open_questions_path>` (default `open-interview-questions.md`, workspace root) are not this team's own files.** Treat an `active` `absent_experience_path` entry the same as an `answered`/`declined` backlog question: `xb-career-coach` must not plan a question that is substantially the same concern, by meaning, as an open `ABS-###` entry (see its hard rules). No specialist agent writes to either file; only the Engagement Manager does, and only as described below.
+
+- **`absent_experience_path`** is written by the `process-job-postings` orchestrator (a quick, per-job "no evidence" confirmation, `ABS-###` ids) and, during this engagement, by the Engagement Manager itself in Step 5 (Synthesis and review): when a backlog question whose `origin` names an `OQ-###` id ends up `declined`, the Engagement Manager appends the entry there (see Step 5) instead of leaving a "no" buried in a session file.
+- **`open_questions_path`** holds tailoring concerns `cv-tailor` deferred rather than asking on the spot, each one an `OQ-###` entry written by the `process-job-postings` orchestrator. `xb-career-coach` reads it in `plan` mode and folds each not-already-known entry into the backlog as a `P1` question with `origin: job-queue <OQ-### id(s)>` (its hard rules). Once a backlog question with that origin is resolved (`answered`, `partly-answered`, or `declined`), the Engagement Manager deletes the matching `OQ-###` entry/entries from this file in Step 5 — the one file in the engagement edited by removal, not append. A `parked` one is left in place: it is not resolved yet.
 
 ## IDs (never reused, never renumbered)
 
@@ -41,6 +44,7 @@ The user may edit any file. Agents never edit a file they do not own; they repor
 | `DRAFT-###` | a proposed collection change awaiting approval | knowledge engineer |
 | `CONF-##` | a sensitivity question for the user | Engagement Manager |
 | `<ROLEKEY>-<AREA>-##` (for example `EM-PPL-02`) | a competency in the matrix | engineering leader |
+| `OQ-###` | a deferred tailoring question, in `open_questions_path` | `process-job-postings` orchestrator (outside this engagement) |
 
 Counters for the IDs the Engagement Manager assigns are kept in `state.yaml`. Agents find their next ID by reading the highest existing one in the file they own.
 
@@ -107,7 +111,7 @@ Formats are defined in `em-competency-matrix.md` (the seed) and in the `xb-engin
 - question: Tell me about a time someone on your team was underperforming. What did you do?
 - why: Performance management is the first fear a VP has about adjacent-function EM candidates; no evidence yet.
 - evidence sought: situation, the conversations you held, the plan, the outcome, timeframe
-- origin: coach | leader | follow-up F-003-1 | source FACT-0042
+- origin: coach | leader | follow-up F-003-1 | source FACT-0042 | job-queue OQ-007
 - answered by: (INT ids once answered)
 ```
 
