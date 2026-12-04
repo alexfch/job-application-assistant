@@ -1,13 +1,15 @@
 ---
 name: setup
-description: "One-time setup of the job-application workspace in the user's project folder: interview the user for preferences and save config.yaml, add the experience-collection template, explain how to provide the base CV (file name must end with base-cv), and sign in to the job sites in the configured browser. Use when the user asks to 'set up the job application assistant', 'configure my job search', 'update my preferences', 'add a job site login', 'my LinkedIn session expired', or when process-job-postings finds no valid config.yaml."
+description: "One-time setup of the job-application workspace in the user's project folder: interview the user for preferences and save config.yaml, add the experience-collection template, explain how to provide the base CV (file name must end with base-cv), and sign in to the job sites in the configured browser. Use when the user asks to 'set up the job application assistant', 'configure my job search', 'update my preferences', 'add a job site login', 'my LinkedIn session expired', 'add an exception', 'ignore this concern/requirement from now on', 'stop flagging X', or when process-job-postings finds no valid config.yaml."
 ---
 
 # Setup
 
 Run once before any job processing. Build the workspace in the **project folder** (the folder connected to this session is the workspace root) and write `config.yaml` from what the user tells you. Keep the conversation in plain language; do not show file paths, schema fields or commands unless asked. Ask only what cannot be defaulted, and show the filled-in result for confirmation instead of interrogating field by field.
 
-If `config.yaml` already exists, ask what to change (preferences, sites and logins, default persona and personas mapping) and edit only that part.
+If `config.yaml` already exists, ask what to change (preferences, sites and logins, default persona and personas mapping, concern exceptions) and edit only that part.
+
+**Concern exceptions.** When the user asks to add an exception, stop flagging something, or never treat a specific recurring concern as a blocker again (for example a degree requirement they do not hold, or a hiring-manager persona reading their QA/test leadership as not "real" engineering leadership) — add it as one new entry, in the user's own words, to `cv.ignored_concerns` in `config.yaml`. Do not add it to `preferences.must_haves`, `preferences.deal_breakers` or `tailoring-rules.md`: those govern the job posting or the CV's wording, not what a persona review is allowed to raise as a concern. `persona-reviewer` matches each entry there by meaning against the fears and must-haves it is about to raise, before the verdict and before anything reaches `cv-tailor` or the user. Show the user the new line for confirmation; do not remove or reword an existing entry unless they ask to.
 
 ## 1. Workspace
 

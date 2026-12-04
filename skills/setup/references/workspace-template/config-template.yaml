@@ -81,6 +81,7 @@ cv:                              # the base CV is auto-detected: the one file in
   max_rounds: 3
   language: en
   protected_sections: [Education]
+  ignored_concerns: []            # e.g. ["I don't hold a CS/engineering degree", "my leadership was over QA/test engineers, not developers"] - a persona review drops any matching fear/must-have before it can block, loop, or reach you
   require_confirmation_for_new_claims: true
 
 browser:

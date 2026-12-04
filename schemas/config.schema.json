@@ -602,6 +602,10 @@
           "$ref": "#/$defs/stringList",
           "description": "Sections the tailor must not edit, e.g. Education."
         },
+        "ignored_concerns": {
+          "$ref": "#/$defs/stringList",
+          "description": "Free-text concerns a persona review would otherwise raise (a missing must-have, a default or conditional fear) that you have decided should never block a job, cost another tailoring round, or be put to you as a decision - for example a degree requirement you do not hold, or a hiring manager reading your QA/test-engineering leadership as not 'real' engineering leadership. The persona-reviewer agent matches each fear or must-have it is about to raise against this list by meaning, not exact wording; a match is dropped before the Concerns list is written and before the verdict is decided, so it can never cause a PASS, a tailoring round, or an orchestrator question on its own. It can still appear in the full review artifact as a one-line note that it was excluded, for your own traceability. A verdict can still be PASS for other, unlisted reasons - this only removes the listed ones from consideration. Add one entry per recurring exception, in your own words; this is not a license to excuse everything, only genuine non-issues you have decided not to keep re-litigating."
+        },
         "require_confirmation_for_new_claims": {
           "type": "boolean",
           "default": true,
