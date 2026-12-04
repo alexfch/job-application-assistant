@@ -29,7 +29,8 @@ The user may edit any file. Agents never edit a file they do not own; they repor
 **`<workspace>/<cv.absent_experience_path>` (default `absent-experience.md`, workspace root) and `<workspace>/<cv.open_questions_path>` (default `open-interview-questions.md`, workspace root) are not this team's own files.** Treat an `active` `absent_experience_path` entry the same as an `answered`/`declined` backlog question: `xb-career-coach` must not plan a question that is substantially the same concern, by meaning, as an open `ABS-###` entry (see its hard rules). No specialist agent writes to either file; only the Engagement Manager does, and only as described below.
 
 - **`absent_experience_path`** is written by the `process-job-postings` orchestrator (a quick, per-job "no evidence" confirmation, `ABS-###` ids) and, during this engagement, by the Engagement Manager itself in Step 5 (Synthesis and review): when a backlog question whose `origin` names an `OQ-###` id ends up `declined`, the Engagement Manager appends the entry there (see Step 5) instead of leaving a "no" buried in a session file.
-- **`open_questions_path`** holds tailoring concerns `cv-tailor` deferred rather than asking on the spot, each one an `OQ-###` entry written by the `process-job-postings` orchestrator. `xb-career-coach` reads it in `plan` mode and folds each not-already-known entry into the backlog as a `P1` question with `origin: job-queue <OQ-### id(s)>` (its hard rules). Once a backlog question with that origin is resolved (`answered`, `partly-answered`, or `declined`), the Engagement Manager deletes the matching `OQ-###` entry/entries from this file in Step 5 — the one file in the engagement edited by removal, not append. A `parked` one is left in place: it is not resolved yet.
+- **`open_questions_path`** holds tailoring concerns `cv-tailor` deferred rather than asking on the spot, each one an `OQ-###` entry normally written by the `process-job-postings` orchestrator. The Engagement Manager may also append one itself, in Step 5, when harvesting `<Company>/<Position>/user-answers.md` files turns up a contradiction or a fact too vague to use without a follow-up (`source: experience-builder (<Company> · <Position>)` instead of a job id). `xb-career-coach` reads the file in `plan` mode and folds each not-already-known entry into the backlog as a `P1` question with `origin: job-queue <OQ-### id(s)>` (its hard rules). Once a backlog question with that origin is resolved (`answered`, `partly-answered`, or `declined`), the Engagement Manager deletes the matching `OQ-###` entry/entries from this file in Step 5 — the one file in the engagement also edited by removal, not just append. A `parked` one is left in place: it is not resolved yet.
+- **`<Company>/<Position>/user-answers.md`** (one per posting folder, outside the engagement entirely) is where `process-job-postings` records the user's approval corrections for that job. Nobody on this team writes it; `xb-resume-writer` only reads the sections named in `posting_answers` (`answers` mode, step 6) and reports what it found — it never edits the file, and it is the Engagement Manager, not the resume writer, who records each section as seen (`state.yaml`'s `posting_answers_processed`).
 
 ## IDs (never reused, never renumbered)
 
@@ -44,7 +45,7 @@ The user may edit any file. Agents never edit a file they do not own; they repor
 | `DRAFT-###` | a proposed collection change awaiting approval | knowledge engineer |
 | `CONF-##` | a sensitivity question for the user | Engagement Manager |
 | `<ROLEKEY>-<AREA>-##` (for example `EM-PPL-02`) | a competency in the matrix | engineering leader |
-| `OQ-###` | a deferred tailoring question, in `open_questions_path` | `process-job-postings` orchestrator (outside this engagement) |
+| `OQ-###` | a deferred tailoring question, in `open_questions_path` | `process-job-postings` orchestrator (outside this engagement), or the Engagement Manager itself from a posting-answers contradiction or follow-up |
 
 Counters for the IDs the Engagement Manager assigns are kept in `state.yaml`. Agents find their next ID by reading the highest existing one in the file they own.
 
@@ -58,6 +59,7 @@ target_roles: [engineering-manager]
 sources_folder: /abs/path/to/folder
 sources_description_file: /abs/path/to/descriptions.docx
 session: { current: 3, last_answer: INT-003-07, last_processed_answer: INT-002-11 }
+posting_answers_processed: { "Acme Corp/Engineering Manager": ["Round 1", "Round 2 corrections"] }   # user-answers.md sections already harvested, by posting folder
 asked_since_last_plan: [Q-014, Q-015, F-003-1]   # questions asked after the coach last reconciled the backlog
 counters: { next_followup: { "003": 2 }, next_conf: 4 }
 pending_confirmations: [CONF-02]

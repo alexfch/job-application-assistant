@@ -59,6 +59,8 @@ Say "build my experience collection". The experience builder works like a small 
 
 Add new documents or a new target role at any time; the team processes only what is new. This is separate from `absent-experience.md` and `open-interview-questions.md` below: those record quick per-job tailoring outcomes, not a full interview - though the experience builder will ask whatever is still queued in the second one, "are there more questions for me" included.
 
+The experience builder also reads every posting's `user-answers.md` (your approval corrections from job processing), on its own at the start of each session and on request ("check my job answers"): new information goes toward a drafted entry same as any interview answer; a contradiction or an answer too vague to use gets a follow-up question queued in `open-interview-questions.md` instead of being guessed at; and if a posting shows `cv-tailor` asking about something already on file, it tells you plainly rather than fixing or hiding it - that's a sign worth deciding whether `cv-tailor`'s own search needs a look.
+
 ## Things to know
 
 - **Honesty guard.** The tailor may only use the base CV and verified experience-collection entries, and never claims anything listed under Confirmed gaps. Only you and the experience builder (with your approval of each entry) write `experience-collection.md`; the tailoring pipeline never edits it.

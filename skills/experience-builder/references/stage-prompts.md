@@ -16,7 +16,7 @@ Then add the mode-specific lines below. Agents are `job-application-assistant:<n
 | Agent | Mode | Extra lines |
 |---|---|---|
 | `xb-resume-writer` | `discover` | `sources_folder`, `sources_description_file`, `only_sources: all` or a list of new names/URLs, `fetched_dir: <experience_dir>/fetched` |
-| `xb-resume-writer` | `answers` | `from_answer: <first unprocessed INT id>`, `to_answer: <last INT id>`, `approvals_since: <date of last synthesis>` (rejections and edits that correct facts), `facts_used: <FACT -> EXP pairs from the last commit, or none>` |
+| `xb-resume-writer` | `answers` | `from_answer: <first unprocessed INT id>`, `to_answer: <last INT id>`, `approvals_since: <date of last synthesis>` (rejections and edits that correct facts), `facts_used: <FACT -> EXP pairs from the last commit, or none>`, `posting_answers: <list of {posting_dir, company, position, sections} from user-answers.md not yet in posting_answers_processed, or none>` |
 | `xb-engineering-leader` | `matrix` | `seed: <plugin_root>/skills/experience-builder/references/em-competency-matrix.md`, `personas_dir: <plugin_root>/personas`, `config: <workspace>/config.yaml or none` |
 | `xb-engineering-leader` | `coverage` | `changed_facts: <FACT id range or "all">` |
 | `xb-engineering-leader` | `closing` | none |
