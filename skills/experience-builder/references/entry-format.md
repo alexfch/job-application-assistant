@@ -92,7 +92,7 @@ Fields:
 | `action` | what the user personally did; if the user contributed to a team result, say what part was theirs |
 | `result` | what changed; numbers only when real; `not measured` is allowed |
 | `evidence` | `SRC-###` (with location when known) and/or `INT-NNN-kk` |
-| `confidence` | `documented` (a source shows it), `recalled` (the user's account), `approximate` (the user gave approximate numbers: the tailor must write them as approximate, for example "about 30%") |
+| `confidence` | `documented` (a source shows it), `recalled` (the user's account), `approximate` (the user gave approximate numbers: the tailor must write them as approximate, marked the way the base CV marks approximate numbers, for example "~30%") |
 | `relevance` | one line per active target role: why a hiring manager for that role would care. Framing lives here, not in the fact fields |
 | `quote` | optional, `recognition` entries only: a short quote in English (translated when the original is not) with who said it |
 

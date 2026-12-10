@@ -19,7 +19,12 @@ Write every bullet the tailor adds or rewords as a **value proposition**: it tel
 - **Strong verbs, no hedges.** Avoid "responsible for", "helped", "supported", "exposure to", "involved in".
 - **One idea per bullet, one or two lines.** Short bullets also help the page limit.
 - **Use the posting's own words where they are true for you** (for example "delivery predictability", "engineering managers") so a recruiter's keyword scan recognises them, without copying its sentences.
-- **Same tense and style as your base CV.**
+- **Same tense and style as your base CV.** Your base CV is the style example: a new bullet copies the shape, length and voice of the bullets around it.
+- **Write at the level of the role.** Name the outcome and the lever you pulled (a process, a framework, a team structure), not a list of the parts that were built. Tool names go in the CV's skills or tech-stack lines, not in a bullet, unless the posting asks for that tool.
+- **No proof inside a bullet.** Leave out dates of evidence, employer names of side projects and qualifiers like "as the sole contributor" or "confirmed". The tailor records where each fact came from in `cv-tailoring-history.md`.
+- **Small edits.** To bring in a posting's words, swap words rather than adding a clause. A reworded bullet grows by at most **5 words**; a new bullet is no longer than the bullets around it.
+- **Change a bullet only for the job.** Reword or add a bullet only to answer what the job description asks for or the hiring manager's likely fears behind it, not just to add detail from the experience collection.
+- **Choose proof this posting values.** Answer each fear or concern with the experience a hiring manager for this posting would care about. If your only proof is off-topic for this posting, leave it out; the tailor lists the concern as not edited so you can see what is still open.
 
 ## What may be changed
 
