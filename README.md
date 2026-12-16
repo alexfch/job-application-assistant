@@ -4,7 +4,7 @@ Paste one or more job-posting links. For each one the plugin screens the role an
 
 It prepares applications. It never submits them.
 
-It also builds the fact base the tailor uses: the **experience builder** reads your career documents, interviews you, and writes `experience-collection.md` with your approval (see below).
+It also builds the fact base the tailor uses: the **experience builder** reads your career documents, interviews you, and writes `experience-evidence.md` with your approval (see below).
 
 ## How a run works
 
@@ -24,13 +24,15 @@ The job screen runs first: a posting that misses your role preferences is closed
 |---|---|---|
 | Skill | `setup` | One-time: workspace in the project folder, `config.yaml` from an interview, experience-collection template, base-CV naming rule, site sign-ins |
 | Skill | `process-job-postings` | The orchestrator: scheduler loop, gates, approvals, report |
-| Skill | `experience-builder` | Engagement Manager for the experience team: reads your documents, interviews you (pause and resume any time), and writes approved entries into `experience-collection.md` |
+| Skill | `experience-builder` | Engagement Manager for the experience team: reads your documents, interviews you (pause and resume any time), and writes approved entries into `experience-evidence.md` |
+| Skill | `persona-builder` | Builds a reviewer persona for any position, shows it to you for approval, and uses it as the hiring manager (always, for matching titles, as the fallback or for one posting) or as the recruiter |
 | Skill | `jd-review-low-risk-hire-method` | JD fear map |
 | Skill | `jd-disc-analysis` | JD DISC read |
 | Agents | `posting-intake`, `job-screener`, `company-screener`, `hiring-manager-identifier`, `jd-profiler`, `persona-reviewer`, `cv-tailor` | One pipeline stage each |
 | Agent | `job-market-researcher` | Once per workspace (not per job), every `job_market_overview.refresh_months` (default 6): researches current hiring-market conditions for your country/function/seniority and writes `job-market-overview.md`, which the recruiter persona uses to judge CV gaps and tenure against real conditions |
 | Agents | `xb-resume-writer`, `xb-engineering-leader`, `xb-career-coach`, `xb-knowledge-engineer` | The experience team: fact extraction, competency mapping, interview planning, collection writing |
-| Script | `scripts/validate_experience.py` | Checks `experience-collection.md` against its format |
+| Script | `scripts/migrate_workspace.py` | Moves a workspace from the flat layout used before 0.7.0 to the current one (preview first, `--apply` to move) |
+| Script | `scripts/validate_experience.py` | Checks `experience-evidence.md` against its format |
 | Data | `personas/` | `recruiter` (fixed first phase), `vp-of-engineering`, `director-of-engineering`, `cto`, `pmo-director`, plus a template |
 | Data | `schemas/config.schema.json` | Validates your `config.yaml` |
 | MCP | `job-browser` (`.mcp.json`) | Playwright browser with a persistent profile (only needed if `browser.provider: playwright`) |
@@ -40,11 +42,30 @@ The job screen runs first: a posting that misses your role preferences is closed
 
 ## Getting started
 
-1. Install the plugin and ask to set up the job application assistant. The `setup` skill sets up your project folder, interviews you for `config.yaml`, and signs you in to the job sites. You then add your base CV (a Word file whose name ends with `base-cv`) and fill in `experience-collection.md` yourself, or ask the experience builder to do it with you (see below).
+1. Install the plugin and ask to set up the job application assistant. The `setup` skill sets up your project folder, interviews you for `config.yaml`, and signs you in to the job sites. You then add your base CV (a Word file whose name ends with `base-cv`) to `tailored-resumes/` and fill in `experience-evidence.md` yourself, or ask the experience builder to do it with you (see below).
 2. Paste job links and approve the drafts when asked. Processing never stops to ask you new questions: anything the tailor can't answer from your experience collection is queued, and you clear the queue later by asking the experience builder.
-3. Open `<COMPANY>/<Position>/handoff.md` for each job. It is the front page: the status, one line per step with the summary file to open (company, job, hiring manager, JD profile, CV reviews, tailoring history, your decisions) and, once the CV is packaged, a summary with interview preparation. The saved posting is in the same folder as `job-description.md`. A posting you already processed within 60 days (same link, or same position and description) is skipped and reported as already processed; a changed or older one gets a new folder such as `Engineering Manager 2`. The tailored CV (docx, pdf) is in the same folder. The verdict is advice: you can apply with the tailored CV even on PASS, and the handoff records that.
+3. Open `tailored-resumes/<Company>/<Position>/handoff.md` for each job. It is the front page: the status, one line per step with the summary file to open (company, job, hiring manager, JD profile, CV reviews, tailoring history, your decisions) and, once the CV is packaged, a summary with interview preparation. The saved posting is in the same folder as `job-description.md`. A posting you already processed within 60 days (same link, or same position and description) is skipped and reported as already processed; a changed or older one gets a new folder such as `Engineering Manager 2`. The tailored CV (docx, pdf) is in the same folder. The verdict is advice: you can apply with the tailored CV even on PASS, and the handoff records that.
 
 Requirements: Python 3 (scheduler, validator; the validator also needs `pyyaml` and `jsonschema`), Node/`npx` for the Playwright browser, and LibreOffice (`soffice`) for PDF export and page-count checks — required, not optional; `cv-tailor` never falls back to driving Microsoft Word. `pandoc` (or `python-docx`) and `poppler` (`pdftoppm`) are recommended for text extraction and visual QC. The `setup` skill checks for all of these and offers to install the missing ones; `process-job-postings` checks again and refuses to run without `soffice`. On macOS, `setup` also verifies LibreOffice actually renders the right fonts headless (`scripts/check_fonts.py`) rather than silently substituting a fallback, which would throw off page counts, and offers a project-local fix (a generated `fonts.conf` plus a `FONTCONFIG_FILE` entry in `.claude/settings.local.json`) if it doesn't.
+
+## Your workspace
+
+```
+your project folder/
+├── config.yaml, config.schema.json, README.md
+├── personas/                    your own reviewer personas
+├── experience-collection/
+│   ├── experience-evidence.md   the facts your CV may draw on
+│   ├── absent-experience.md     confirmed "no evidence" answers
+│   ├── open-interview-questions.md
+│   └── engagement/              the experience builder's working files and interviews
+└── tailored-resumes/
+    ├── <name>-base-cv.docx
+    ├── tailoring-rules.md, handoff-template.md, job-market-overview.md, tracker.csv
+    └── <Company>/<Position>/    one folder per job posting
+```
+
+A workspace created before 0.7.0 has these files in its root. The plugin notices on the next run, shows you what will move and asks before moving anything.
 
 ## Building your experience collection
 
@@ -63,9 +84,9 @@ The experience builder also reads every posting's `user-answers.md` (your approv
 
 ## Things to know
 
-- **Honesty guard.** The tailor may only use the base CV and verified experience-collection entries, and never claims anything listed under Confirmed gaps. Only you and the experience builder (with your approval of each entry) write `experience-collection.md`; the tailoring pipeline never edits it.
-- **Job processing never pauses to ask you something new.** A concern `cv-tailor` can't answer from `experience-collection.md` or `absent-experience.md` is queued in `open-interview-questions.md` instead, and the job keeps moving with whatever it already has. Say "build my experience collection" (or "are there more questions for me") any time to have the experience builder ask everything queued, plus its own follow-ups; your answers update `experience-collection.md` or `absent-experience.md`, and each answered question is cleared from the queue.
-- **A confirmed "no" is only asked once.** Once a queued question is declined, the experience builder records it in `absent-experience.md` itself. Before queuing any gap as a question, `cv-tailor` checks `experience-collection.md` (a "yes"), then `absent-experience.md` (a confirmed "no"), then `open-interview-questions.md` (already queued); only a concern that matches none of the three is queued again.
+- **Honesty guard.** The tailor may only use the base CV and verified experience-collection entries, and never claims anything listed under Confirmed gaps. Only you and the experience builder (with your approval of each entry) write `experience-evidence.md`; the tailoring pipeline never edits it.
+- **Job processing never pauses to ask you something new.** A concern `cv-tailor` can't answer from `experience-evidence.md` or `absent-experience.md` is queued in `open-interview-questions.md` instead, and the job keeps moving with whatever it already has. Say "build my experience collection" (or "are there more questions for me") any time to have the experience builder ask everything queued, plus its own follow-ups; your answers update `experience-evidence.md` or `absent-experience.md`, and each answered question is cleared from the queue.
+- **A confirmed "no" is only asked once.** Once a queued question is declined, the experience builder records it in `absent-experience.md` itself. Before queuing any gap as a question, `cv-tailor` checks `experience-evidence.md` (a "yes"), then `absent-experience.md` (a confirmed "no"), then `open-interview-questions.md` (already queued); only a concern that matches none of the three is queued again.
 - **Sign-in material is a credential.** The Playwright profile lives in the hidden folder `.browser-profile/` inside your workspace and is already in the workspace `.gitignore`. It is one browser profile holding your sign-ins for every site at once, and it is updated as you sign in. Never push or sync it; run `git init` only after checking the `.gitignore` is in place.
 - **Site terms.** Automated browsing of LinkedIn and Glassdoor can violate their terms and can get an account restricted. The plugin is read-only and paced; the risk is yours. Per job it opens at most two LinkedIn pages: the posting itself, and the company's About page to read the company size (skipped when the company is already cached). If the About page shows no size, the company is treated as having fewer than 10 employees, and the findings say so.
 - **Personas are heuristic archetypes, not verified profiles.** Each one is a reasoned guess at what that kind of reviewer looks for and fears, written once and used as-is: treat every verdict as a reasoned guess, not a certainty.

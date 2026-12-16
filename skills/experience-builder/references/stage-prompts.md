@@ -5,8 +5,8 @@ Every agent prompt starts with this block, filled in:
 ```
 workspace: <absolute path>
 plugin_root: <absolute path of the plugin>
-experience_dir: <workspace>/experience
-collection: <workspace>/experience-collection.md
+experience_dir: <workspace>/experience-collection/engagement
+collection: <workspace>/experience-collection/experience-evidence.md
 target_roles: <keys from target-profile.md>
 mode: <mode>
 ```

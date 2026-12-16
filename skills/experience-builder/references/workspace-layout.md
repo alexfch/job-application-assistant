@@ -8,29 +8,29 @@ All paths are relative to the workspace root (the folder holding `config.yaml`, 
 
 | File | Writer | Readers |
 |---|---|---|
-| `experience/state.yaml` | Engagement Manager (the skill) | everyone |
-| `experience/target-profile.md` | Engagement Manager | everyone |
-| `experience/engagement-log.md` | Engagement Manager (append only) | everyone |
-| `experience/interviews/session-NNN.md` | Engagement Manager (append only) | everyone |
-| `experience/approvals.md` | Engagement Manager (append only) | knowledge engineer |
-| `experience/confirmations.md` | Engagement Manager | resume writer |
-| `experience/final-report.md` | Engagement Manager | user |
-| `experience/source-register.md` | `xb-resume-writer` | everyone |
-| `experience/facts.md` | `xb-resume-writer` | everyone |
-| `experience/fetched/SRC-###.md` | Engagement Manager or `xb-resume-writer` | resume writer |
-| `experience/competency-matrix.md` | `xb-engineering-leader` | everyone |
-| `experience/coverage.md` | `xb-engineering-leader` | everyone |
-| `experience/question-backlog.md` | `xb-career-coach` | Engagement Manager |
-| `experience/review-queue.md` | `xb-knowledge-engineer` | Engagement Manager |
-| `experience-collection.md` (workspace root) | `xb-knowledge-engineer`, only from approved items in `approvals.md` | tailoring pipeline, everyone |
+| `experience-collection/engagement/state.yaml` | Engagement Manager (the skill) | everyone |
+| `experience-collection/engagement/target-profile.md` | Engagement Manager | everyone |
+| `experience-collection/engagement/engagement-log.md` | Engagement Manager (append only) | everyone |
+| `experience-collection/engagement/interviews/session-NNN.md` | Engagement Manager (append only) | everyone |
+| `experience-collection/engagement/approvals.md` | Engagement Manager (append only) | knowledge engineer |
+| `experience-collection/engagement/confirmations.md` | Engagement Manager | resume writer |
+| `experience-collection/engagement/final-report.md` | Engagement Manager | user |
+| `experience-collection/engagement/source-register.md` | `xb-resume-writer` | everyone |
+| `experience-collection/engagement/facts.md` | `xb-resume-writer` | everyone |
+| `experience-collection/engagement/fetched/SRC-###.md` | Engagement Manager or `xb-resume-writer` | resume writer |
+| `experience-collection/engagement/competency-matrix.md` | `xb-engineering-leader` | everyone |
+| `experience-collection/engagement/coverage.md` | `xb-engineering-leader` | everyone |
+| `experience-collection/engagement/question-backlog.md` | `xb-career-coach` | Engagement Manager |
+| `experience-collection/engagement/review-queue.md` | `xb-knowledge-engineer` | Engagement Manager |
+| `experience-collection/experience-evidence.md` | `xb-knowledge-engineer`, only from approved items in `approvals.md` | tailoring pipeline, everyone |
 
 The user may edit any file. Agents never edit a file they do not own; they report what should change in their `RESULT` block instead.
 
-**`<workspace>/<cv.absent_experience_path>` (default `absent-experience.md`, workspace root) and `<workspace>/<cv.open_questions_path>` (default `open-interview-questions.md`, workspace root) are not this team's own files.** Treat an `active` `absent_experience_path` entry the same as an `answered`/`declined` backlog question: `xb-career-coach` must not plan a question that is substantially the same concern, by meaning, as an open `ABS-###` entry (see its hard rules). No specialist agent writes to either file; only the Engagement Manager does, and only as described below.
+**`<workspace>/<cv.absent_experience_path>` (default `experience-collection/absent-experience.md`) and `<workspace>/<cv.open_questions_path>` (default `experience-collection/open-interview-questions.md`) are not this team's own files.** Treat an `active` `absent_experience_path` entry the same as an `answered`/`declined` backlog question: `xb-career-coach` must not plan a question that is substantially the same concern, by meaning, as an open `ABS-###` entry (see its hard rules). No specialist agent writes to either file; only the Engagement Manager does, and only as described below.
 
 - **`absent_experience_path`** is written by the `process-job-postings` orchestrator (a quick, per-job "no evidence" confirmation, `ABS-###` ids) and, during this engagement, by the Engagement Manager itself in Step 5 (Synthesis and review): when a backlog question whose `origin` names an `OQ-###` id ends up `declined`, the Engagement Manager appends the entry there (see Step 5) instead of leaving a "no" buried in a session file.
 - **`open_questions_path`** holds tailoring concerns `cv-tailor` deferred rather than asking on the spot, each one an `OQ-###` entry normally written by the `process-job-postings` orchestrator. The Engagement Manager may also append one itself, in Step 5, when harvesting `<Company>/<Position>/user-answers.md` files turns up a contradiction or a fact too vague to use without a follow-up (`source: experience-builder (<Company> · <Position>)` instead of a job id). `xb-career-coach` reads the file in `plan` mode and folds each not-already-known entry into the backlog as a `P1` question with `origin: job-queue <OQ-### id(s)>` (its hard rules). Once a backlog question with that origin is resolved (`answered`, `partly-answered`, or `declined`), the Engagement Manager deletes the matching `OQ-###` entry/entries from this file in Step 5 — the one file in the engagement also edited by removal, not just append. A `parked` one is left in place: it is not resolved yet.
-- **`<Company>/<Position>/user-answers.md`** (one per posting folder, outside the engagement entirely) is where `process-job-postings` records the user's approval corrections for that job. Nobody on this team writes it; `xb-resume-writer` only reads the sections named in `posting_answers` (`answers` mode, step 6) and reports what it found — it never edits the file, and it is the Engagement Manager, not the resume writer, who records each section as seen (`state.yaml`'s `posting_answers_processed`).
+- **`<Company>/<Position>/user-answers.md`** (one per posting folder under `tailored-resumes/`, outside the engagement entirely) is where `process-job-postings` records the user's approval corrections for that job. Nobody on this team writes it; `xb-resume-writer` only reads the sections named in `posting_answers` (`answers` mode, step 6) and reports what it found — it never edits the file, and it is the Engagement Manager, not the resume writer, who records each section as seen (`state.yaml`'s `posting_answers_processed`).
 
 ## IDs (never reused, never renumbered)
 
@@ -49,7 +49,7 @@ The user may edit any file. Agents never edit a file they do not own; they repor
 
 Counters for the IDs the Engagement Manager assigns are kept in `state.yaml`. Agents find their next ID by reading the highest existing one in the file they own.
 
-## `experience/state.yaml`
+## `experience-collection/engagement/state.yaml`
 
 ```yaml
 schema: 1
@@ -72,11 +72,11 @@ updated: 2026-11-19T17:40
 
 `last_processed_answer` is the newest answer already turned into facts. Answers after it are unprocessed and must go through synthesis before the next assessment.
 
-## `experience/target-profile.md`
+## `experience-collection/engagement/target-profile.md`
 
 Target roles (each with a short key such as `engineering-manager`), seniority, industries, domains, company types, and where each came from (`config.yaml` or chat, with date). Add roles over time; never delete one, mark it `inactive`.
 
-## `experience/source-register.md`
+## `experience-collection/engagement/source-register.md`
 
 One row per source, written by the resume writer from the user's description file:
 
@@ -85,7 +85,7 @@ One row per source, written by the resume writer from the user's description fil
 
 Status values: `pending`, `processed`, `partial`, `needs-export` (private Google file or a format that cannot be read), `unreachable`, `skipped` (with reason), `duplicate-of SRC-###`.
 
-## `experience/facts.md`
+## `experience-collection/engagement/facts.md`
 
 The fact ledger: raw material, not CV text. Written in English, whatever the source language.
 
@@ -101,11 +101,11 @@ The fact ledger: raw material, not CV text. Written in English, whatever the sou
 - status: candidate | used EXP-012 | rejected (reason) | merged-into FACT-0040
 ```
 
-## `experience/competency-matrix.md` and `experience/coverage.md`
+## `experience-collection/engagement/competency-matrix.md` and `experience-collection/engagement/coverage.md`
 
 Formats are defined in `em-competency-matrix.md` (the seed) and in the `xb-engineering-leader` agent.
 
-## `experience/question-backlog.md`
+## `experience-collection/engagement/question-backlog.md`
 
 ```
 ### Q-016 · P1 · open
@@ -119,7 +119,7 @@ Formats are defined in `em-competency-matrix.md` (the seed) and in the `xb-engin
 
 Status values: `open`, `asked`, `answered`, `partly-answered`, `parked` (user wants to come back later), `declined`, `obsolete` (answered elsewhere or no longer useful).
 
-## `experience/interviews/session-NNN.md`
+## `experience-collection/engagement/interviews/session-NNN.md`
 
 Append-only, written while the interview happens:
 
@@ -137,7 +137,7 @@ Append-only, written while the interview happens:
 
 Record "skipped", "don't know" and "not applicable" answers too.
 
-## `experience/review-queue.md` and `experience/approvals.md`
+## `experience-collection/engagement/review-queue.md` and `experience-collection/engagement/approvals.md`
 
 The knowledge engineer writes drafts, grouped by employer:
 
@@ -160,10 +160,10 @@ The Engagement Manager appends the user's decisions to `approvals.md`:
 
 A rejection reason that changes a fact (for example ownership) must also reach the resume writer at the next synthesis so the fact is corrected.
 
-## `experience/confirmations.md`
+## `experience-collection/engagement/confirmations.md`
 
 Sensitivity questions raised by the resume writer and the user's answer (`keep`, `generalise: <how>`, `drop`). Facts flagged with a `CONF` id are not drafted into entries until it is answered.
 
-## `experience/engagement-log.md`
+## `experience-collection/engagement/engagement-log.md`
 
 Append-only, one line per event: kickoff, phase changes, agent runs and their one-line summaries, closing reviews, user decisions about scope. This is how a returning user (or a fresh chat) sees what happened.

@@ -7,7 +7,7 @@ The verified facts about your experience that the CV tailor may use, together wi
 
 **How to read it:** fact fields (`scope`, `situation`, `action`, `result`) are plain facts. `relevance` lines say why a fact matters for each target role. `confidence` says how a fact may be used: `approximate` numbers must be written as approximate. Never claim anything listed under Confirmed gaps.
 
-The full format is in the plugin (`skills/experience-builder/references/entry-format.md`). Check the file with `python3 <plugin>/scripts/validate_experience.py experience-collection.md`.
+The full format is in the plugin (`skills/experience-builder/references/entry-format.md`). Check the file with `python3 <plugin>/scripts/validate_experience.py experience-evidence.md`.
 
 Example entry (in a code block, so it is ignored):
 

@@ -25,7 +25,7 @@ Used as the fear list when the JD analysis supplies none; background context whe
 - Fear name: one sentence on what goes wrong.
 - ...
 - [conditional: adjacent-function] Fear that applies only to function-switchers.
-- If any fear here is about timeline (gaps, tenure length, how long a search "should" take), say so and point at `<workspace>/job-market-overview.md`: `persona-reviewer` reads it when present and applies its current-conditions calibration instead of a fixed number. Don't hardcode a specific threshold here if the file can supply one; state the sensible fallback to use only when the file does not exist yet.
+- If any fear here is about timeline (gaps, tenure length, how long a search "should" take), say so and point at `<workspace>/tailored-resumes/job-market-overview.md`: `persona-reviewer` reads it when present and applies its current-conditions calibration instead of a fixed number. Don't hardcode a specific threshold here if the file can supply one; state the sensible fallback to use only when the file does not exist yet.
 
 ## What they scan a CV for
 - Must-have, fast disqualifiers if missing or vague

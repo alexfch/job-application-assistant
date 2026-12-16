@@ -1,13 +1,13 @@
 # Experience collection format (schema 2)
 
-`experience-collection.md` is the only file the tailoring pipeline reads for facts beyond the base CV. It is designed for a CV tailor to scan fast and quote safely:
+`experience-evidence.md` is the only file the tailoring pipeline reads for facts beyond the base CV. It is designed for a CV tailor to scan fast and quote safely:
 
 - every item has a stable ID the tailor can cite;
 - facts and framing are kept apart: `situation`, `action`, `result` and `scope` are plain facts; `relevance` lines explain why they matter for each target role;
 - every claim points to its evidence, and its confidence says how it may be used;
 - what must never be claimed is written down too (Confirmed gaps).
 
-The file is written by the experience builder's knowledge engineer, only from items the user approved, and by the user directly. Validate with `python3 <plugin>/scripts/validate_experience.py <workspace>/experience-collection.md`.
+The file is written by the experience builder's knowledge engineer, only from items the user approved, and by the user directly. Validate with `python3 <plugin>/scripts/validate_experience.py <workspace>/experience-collection/experience-evidence.md`.
 
 ## File layout (sections in this order)
 
@@ -86,7 +86,7 @@ Fields:
 | `type` | `accomplishment`, `responsibility`, `situation` (a hard situation handled), `recognition` (feedback, award, recommendation), `side-activity` (talks, posts, communities, education) |
 | `role` | the `ROLE-##` it happened in, or `none` for side activities |
 | `tags` | from: people-management, hiring, coaching, delivery, incident, technical-decision, ambiguity, budget, cross-functional, quality, process, strategy, org-design, stakeholder-management, communication, culture, customer, recognition |
-| `competencies` | competency IDs from `experience/competency-matrix.md` |
+| `competencies` | competency IDs from `experience-collection/engagement/competency-matrix.md` |
 | `scope` | numbers and size only |
 | `situation` | one or two sentences |
 | `action` | what the user personally did; if the user contributed to a team result, say what part was theirs |
@@ -109,7 +109,7 @@ Fields:
 
 The tailor must never write or imply anything in a gap's `do not claim` line. A gap is recorded only after the user confirms it.
 
-A `GAP-##` here is this engagement's own considered output, with its closest real evidence worked out by the team. It is distinct from `<workspace>/<cv.absent_experience_path>` (default `absent-experience.md`): a quick, per-job `ABS-###` confirmation `cv-tailor` records on its own when the user says they have no evidence for a tailoring concern. The knowledge engineer does not write that file, but a `GAP-##` drafted here should check it isn't just duplicating an existing `ABS-###` under another name.
+A `GAP-##` here is this engagement's own considered output, with its closest real evidence worked out by the team. It is distinct from `<workspace>/<cv.absent_experience_path>` (default `experience-collection/absent-experience.md`): a quick, per-job `ABS-###` confirmation `cv-tailor` records on its own when the user says they have no evidence for a tailoring concern. The knowledge engineer does not write that file, but a `GAP-##` drafted here should check it isn't just duplicating an existing `ABS-###` under another name.
 
 ## Compatibility
 

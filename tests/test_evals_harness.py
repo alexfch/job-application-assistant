@@ -61,7 +61,7 @@ class CaseDefinitionTests(unittest.TestCase):
                 proc = subprocess.run([sys.executable, os.path.join(ROOT, "scripts", "validate_config.py"), config],
                                       capture_output=True, text=True)
                 self.assertIn("config OK", proc.stdout, "%s: %s%s" % (case["id"], proc.stdout, proc.stderr))
-                for name in ("tailoring-rules.md", "experience-collection.md"):
+                for name in ("tailored-resumes/tailoring-rules.md", "experience-collection/experience-evidence.md"):
                     self.assertTrue(os.path.isfile(os.path.join(ctx["workspace"], name)))
 
     def test_prompt_has_the_paths_the_agent_needs(self):

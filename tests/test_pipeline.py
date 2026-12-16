@@ -229,10 +229,14 @@ class RecoverAndTrackTests(unittest.TestCase):
 
 
 class HandoffAndOverrideTests(unittest.TestCase):
-    def test_log_creates_appends_and_updates_status(self):
-        import tempfile
-        path = os.path.join(tempfile.mkdtemp(), "Acme", "handoff.md")
-        pipeline.log_entry(path, "Job screen", "pass", title="EM at Acme", url="https://x/1", status="screening")
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.ws = tmp.name
+
+    def test_log_appends_and_updates_status(self):
+        path = pipeline.posting_folder(self.ws, "Acme", "EM", "https://x/1", self.ws)["handoff_file"]
+        pipeline.log_entry(path, "Job screen", "pass", status="screening")
         pipeline.log_entry(path, "Company screen", "fail: layoffs", status="skipped (company)", outcome="skipped:company")
         text = open(path, encoding="utf-8").read()
         self.assertIn("# Handoff: EM at Acme", text)
@@ -241,18 +245,13 @@ class HandoffAndOverrideTests(unittest.TestCase):
         self.assertLess(text.index("| Job screen"), text.index("| Company screen"))
         self.assertIn("## Application summary", text)
 
-    def test_log_creates_a_file_that_still_carries_duplicate_detection_frontmatter(self):
-        """`log` should only ever run on a file `posting-folder` already created, but if that
-        invariant is ever violated the file it creates must not silently drop out of
-        `posting_records` (no frontmatter -> no url/processed -> never found again)."""
-        import tempfile
-        path = os.path.join(tempfile.mkdtemp(), "Acme", "handoff.md")
-        pipeline.log_entry(path, "Job screen", "pass", title="EM at Acme", url="https://x/1",
-                           status="screening", outcome="skipped:job_screen")
-        record = pipeline.read_frontmatter(path)
-        self.assertEqual(record["url"], "https://x/1")
-        self.assertEqual(record["outcome"], "skipped:job_screen")
-        self.assertEqual(record["processed"], date.today().isoformat())
+    def test_log_refuses_to_create_a_file(self):
+        """A wrong --file (e.g. <workspace>/handoff.md) must fail, not leave a stray handoff behind."""
+        path = os.path.join(self.ws, "handoff.md")
+        with self.assertRaises(SystemExit) as caught:
+            pipeline.log_entry(path, "Company decision", "proceed", status="company cleared")
+        self.assertIn("handoff file not found", str(caught.exception))
+        self.assertFalse(os.path.exists(path))
 
     def test_skip_rest_then_finalize_anyway(self):
         state = pipeline.init_state(["a"], stages=["review"])
@@ -325,7 +324,7 @@ class DuplicateAndFolderTests(unittest.TestCase):
     def test_first_posting_gets_nested_folder_with_record(self):
         res = self.make()
         self.assertFalse(res["duplicate"])
-        self.assertTrue(res["dir"].endswith(os.path.join("Acme Corp", "Engineering Manager")))
+        self.assertEqual(res["dir"], os.path.join(self.ws, "tailored-resumes", "Acme Corp", "Engineering Manager"))
         for name in ("handoff.md", "posting.md", "job-description.md"):
             self.assertTrue(os.path.exists(os.path.join(res["dir"], name)))
         record = pipeline.read_frontmatter(res["handoff_file"])
@@ -361,6 +360,25 @@ class DuplicateAndFolderTests(unittest.TestCase):
         self.assertFalse(pipeline.check_url(self.ws, "https://x/jobs/10")["duplicate"])
         self.age(first["dir"], 90)
         self.assertFalse(pipeline.check_url(self.ws, "https://x/jobs/9")["duplicate"])
+
+    def make_legacy(self):
+        """A posting folder where versions before 0.7.0 put it: <workspace>/<company>/<position>/."""
+        first = self.make()
+        legacy = os.path.join(self.ws, "Acme Corp")
+        os.rename(os.path.join(self.ws, "tailored-resumes", "Acme Corp"), legacy)
+        return os.path.join(legacy, os.path.basename(first["dir"]))
+
+    def test_unmigrated_posting_in_the_workspace_root_still_counts(self):
+        folder = self.make_legacy()
+        self.assertEqual(pipeline.check_url(self.ws, "https://x/jobs/1")["folder"], folder)
+        again = self.make()
+        self.assertTrue(again["duplicate"])
+        self.assertEqual(again["folder"], folder)
+
+    def test_name_taken_by_an_unmigrated_posting_is_not_reused(self):
+        self.make_legacy()
+        other = self.make(text="Completely different role about data platforms and reliability. " * 40)
+        self.assertEqual(other["dir"], os.path.join(self.ws, "tailored-resumes", "Acme Corp", "Engineering Manager 2"))
 
     def test_outcome_is_updated_in_the_record(self):
         res = self.make()
@@ -439,8 +457,8 @@ class AdvanceTests(unittest.TestCase):
     def test_closed_posting_is_skipped_logged_and_tracked(self):
         self.intake(gate="fail", summary="posting closed")
         self.assertEqual(self.job()["status"], "closed")
-        self.assertIn("outcome: skipped:intake", self.read("Acme", "EM; Payments", "handoff.md"))
-        self.assertIn("skipped:intake", self.read("tracker.csv"))
+        self.assertIn("outcome: skipped:intake", self.read("tailored-resumes", "Acme", "EM; Payments", "handoff.md"))
+        self.assertIn("skipped:intake", self.read("tailored-resumes", "tracker.csv"))
 
     def test_company_flag_and_fail_wait_for_the_user(self):
         for gate in ("flag", "fail"):
@@ -545,11 +563,12 @@ class AdvanceTests(unittest.TestCase):
     def test_questions_are_queued_with_increasing_ids(self):
         self.to_recruiter()
         self.step("recruiter_review", extra="verdict=PASS")
-        path = os.path.join(self.ws, "open-interview-questions.md")
+        path = os.path.join(self.ws, "experience-collection", "open-interview-questions.md")
+        os.makedirs(os.path.dirname(path))
         with open(path, "w") as fh:
             fh.write("# Open\n\n### OQ-041 · queued 2026-01-01\n- question: old\n")
         self.step("tailor", tail="questions:\n1. Team size? | concern=1 | evidence_needed=headcount\n2. Budget? | concern=2 | evidence_needed=amount")
-        text = self.read("open-interview-questions.md")
+        text = self.read("experience-collection", "open-interview-questions.md")
         self.assertIn("### OQ-042", text)
         self.assertIn("### OQ-043", text)
         self.assertIn("- source: job-001 (Acme · EM; Payments)", text)
@@ -559,7 +578,7 @@ class AdvanceTests(unittest.TestCase):
         self.to_recruiter()
         self.step("recruiter_review", extra="verdict=PASS")
         self.step("tailor", tail="questions:\n1. Team size? | evidence_needed=headcount")
-        text = self.read("open-interview-questions.md")
+        text = self.read("experience-collection", "open-interview-questions.md")
         self.assertIn("# Open interview questions", text)
         self.assertNotIn("(none yet)", text)
 
@@ -570,8 +589,8 @@ class AdvanceTests(unittest.TestCase):
         out = self.step("finalize")
         self.assertEqual(out["attention"][0]["kind"], "ready")
         self.assertTrue(out["all_finished"])
-        self.assertIn("outcome: ready\n", self.read("Acme", "EM; Payments", "handoff.md"))
-        self.assertIn("INTERVIEW", self.read("tracker.csv"))
+        self.assertIn("outcome: ready\n", self.read("tailored-resumes", "Acme", "EM; Payments", "handoff.md"))
+        self.assertIn("INTERVIEW", self.read("tailored-resumes", "tracker.csv"))
 
     def test_finalize_without_a_hiring_manager_interview_is_an_override(self):
         self.to_recruiter()
@@ -580,7 +599,7 @@ class AdvanceTests(unittest.TestCase):
         pipeline.append_stages(self.state, "job-001", ["finalize"])
         pipeline.claim_next(self.state)
         self.step("finalize")
-        self.assertIn("ready-override", self.read("tracker.csv"))
+        self.assertIn("ready-override", self.read("tailored-resumes", "tracker.csv"))
 
     def test_error_retries_once_then_asks(self):
         out = self.step("intake", status="error", summary="page timed out")

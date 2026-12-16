@@ -1,7 +1,7 @@
 ---
 name: job-market-researcher
 description: |
-  Stage agent for the process-job-postings pipeline. Researches current hiring-market conditions - hiring pace, layoffs and hiring-freeze climate, typical active-search length, tenure and gap norms, compensation trend, remote/hybrid norms - scoped to the candidate's own country, target function, seniority and industries, and writes <workspace>/job-market-overview.md. The persona-reviewer agent reads this file, when present, to calibrate how it weighs CV signals like employment gaps, short tenures and title/level jumps against actual current conditions, instead of a fixed assumption that never changes with the market. Uses no browser - WebSearch and WebFetch only. Runs only when dispatched by the orchestrator's pre-flight, at most once every `job_market_overview.refresh_months` (default 6), never per job and never per posting.
+  Stage agent for the process-job-postings pipeline. Researches current hiring-market conditions - hiring pace, layoffs and hiring-freeze climate, typical active-search length, tenure and gap norms, compensation trend, remote/hybrid norms - scoped to the candidate's own country, target function, seniority and industries, and writes <workspace>/tailored-resumes/job-market-overview.md. The persona-reviewer agent reads this file, when present, to calibrate how it weighs CV signals like employment gaps, short tenures and title/level jumps against actual current conditions, instead of a fixed assumption that never changes with the market. Uses no browser - WebSearch and WebFetch only. Runs only when dispatched by the orchestrator's pre-flight, at most once every `job_market_overview.refresh_months` (default 6), never per job and never per posting.
 
   <example>
   Context: Pre-flight for a new run; job-market-overview.md is missing or older than the refresh window
@@ -39,7 +39,7 @@ You research the **current hiring market**, not any one job, company or posting,
    Do not force an answer you cannot source: write "not found" for any of these rather than guessing, and let the synthesis in step 3 reflect that honestly.
 3. Write **one synthesis section** turning the findings above into concrete, usable calibration for reading a CV *right now* - not just the raw facts, but what they mean in practice: roughly how many months of an active search are unremarkable before any on-CV acknowledgement is even needed; whether a bare one-line acknowledgement is enough or more is warranted; whether short tenures should currently be read as a pattern or as ordinary churn; anything else a reviewer should weigh differently than a fixed, context-free reading would. Write this section so a reviewing persona can use it directly, without re-deriving it from the raw findings above. Never state a figure, threshold or trend you did not find a source for; where you found nothing, say plainly that this axis is uncalibrated rather than filling it with a plausible-sounding guess.
 
-**Writes:** `<workspace>/job-market-overview.md`, replacing any existing one in full:
+**Writes:** `<workspace>/tailored-resumes/job-market-overview.md`, replacing any existing one in full:
 
 ```
 ---
@@ -89,7 +89,7 @@ stage: job_market_overview
 status: done | error
 gate: n/a
 summary: <one line, max 30 words>
-artifact: <workspace>/job-market-overview.md
+artifact: <workspace>/tailored-resumes/job-market-overview.md
 extra: scope=<countries/function/seniority, summarized>; sources=<count>; refresh_due=<date>
 ```
 

@@ -25,10 +25,11 @@ Commands
   complete --state S --job J [--note T]              mark the whole job done
   recover  --state S                                 running -> pending (after an interrupted session)
   track    --file F --url U --set key=value ...      upsert one row in tracker.csv
-  log      --file F --heading H --body B [--title T --url U --status S --outcome O]   append to a handoff file
+  log      --file F --heading H --body B [--status S --outcome O]   append to an existing handoff file
   check-url      --workspace W --url U [--window 60]   already processed recently? (before any page is opened)
   posting-folder --workspace W --company C --position P --url U --from-dir D [--window 60]
-                 duplicate check on the description, else create <C>/<P>[ N]/ with handoff.md
+                 duplicate check on the description, else create
+                 tailored-resumes/<C>/<P>[ N]/ with handoff.md
   skip-rest --state S --job J                        skip all pending/blocked stages (before an early finalize)
   status   --state S [--json]
   advance  --state S [--hold J ...] < RESULT blocks
@@ -280,21 +281,15 @@ _Filled in when the application package is finalized._
 """
 
 
-def log_entry(path, heading, body, title="", url="", status="", outcome=""):
-    """Append one timestamped entry to a handoff file, creating it with a header if needed.
-    --status rewrites the Status line at the top. The orchestrator is the only writer.
+def log_entry(path, heading, body, status="", outcome=""):
+    """Append one timestamped entry to a handoff file. --status rewrites the Status line at the top.
+    The orchestrator is the only writer.
 
-    `log` should only ever run on a file `posting-folder` already created. The header this
-    writes if that invariant is ever violated still carries the same frontmatter
-    `posting_folder` does (url, company, position, fingerprint, processed, outcome), so the
-    file is never silently invisible to `posting_records`/duplicate detection."""
-    if not os.path.exists(path):
-        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as fh:
-            fh.write(HANDOFF_HEADER.format(title=title or "(untitled)", url=url or "n/a",
-                                           status=status or "in progress", company="", position="",
-                                           fingerprint="", processed=date.today().isoformat(),
-                                           outcome=outcome or "in-progress"))
+    Only `posting-folder` creates handoff files. A missing file means a wrong path, and creating
+    it here would send the entry to a stray file and leave it out of the posting's real handoff."""
+    if not os.path.isfile(path):
+        raise SystemExit("handoff file not found: %s\nPass the handoff_file that posting-folder created "
+                         "(<workspace>/tailored-resumes/<Company>/<Position>/handoff.md)." % path)
     with open(path, encoding="utf-8") as fh:
         text = fh.read()
     if status:
@@ -310,6 +305,7 @@ def log_entry(path, heading, body, title="", url="", status="", outcome=""):
 # ---- posting folders and duplicate detection -------------------------------------------------
 
 DUP_SIMILARITY = 0.95
+POSTINGS_DIR = "tailored-resumes"
 
 
 def safe_name(text, default="untitled"):
@@ -372,19 +368,22 @@ def set_frontmatter_value(text, key, value):
 
 
 def posting_records(workspace):
-    """Every posting folder <workspace>/<company>/<posting>/ that has a handoff.md header."""
+    """Every posting folder <company>/<posting>/ that has a handoff.md header: under
+    <workspace>/tailored-resumes/, and in the workspace root, where postings lived before 0.7.0
+    (still scanned, so an unmigrated history keeps counting for duplicate detection)."""
     out = []
-    if not os.path.isdir(workspace):
-        return out
-    for company in sorted(os.listdir(workspace)):
-        cdir = os.path.join(workspace, company)
-        if company.startswith(".") or not os.path.isdir(cdir):
+    for root in (os.path.join(workspace, POSTINGS_DIR), workspace):
+        if not os.path.isdir(root):
             continue
-        for posting in sorted(os.listdir(cdir)):
-            pdir = os.path.join(cdir, posting)
-            record = read_frontmatter(os.path.join(pdir, "handoff.md")) if os.path.isdir(pdir) else {}
-            if record.get("url") and record.get("processed"):
-                out.append((pdir, record))
+        for company in sorted(os.listdir(root)):
+            cdir = os.path.join(root, company)
+            if company.startswith(".") or not os.path.isdir(cdir):
+                continue
+            for posting in sorted(os.listdir(cdir)):
+                pdir = os.path.join(cdir, posting)
+                record = read_frontmatter(os.path.join(pdir, "handoff.md")) if os.path.isdir(pdir) else {}
+                if record.get("url") and record.get("processed"):
+                    out.append((pdir, record))
     return out
 
 
@@ -419,11 +418,12 @@ def posting_folder(workspace, company, position, url, from_dir, window_days=60, 
     except OSError:
         description = ""  # e.g. a closed posting whose text could not be captured
     fp = fingerprint(description)
-    cdir = os.path.join(workspace, safe_name(company, "unknown company"))
+    company_dir = safe_name(company, "unknown company")
+    cdir = os.path.join(workspace, POSTINGS_DIR, company_dir)
     base = safe_name(position, "untitled position")
     taken = 0
     for pdir, record in posting_records(workspace):
-        if os.path.dirname(pdir) != cdir:
+        if os.path.basename(os.path.dirname(pdir)) != company_dir:
             continue
         name = os.path.basename(pdir)
         m = re.fullmatch(re.escape(base) + r"(?: (\d+))?", name)
@@ -444,11 +444,12 @@ def posting_folder(workspace, company, position, url, from_dir, window_days=60, 
             return {"duplicate": True, "folder": pdir, "processed": record["processed"],
                     "outcome": record.get("outcome", ""), "reason": "same position and description"}
     # also count folders without a record, so a name is never reused
-    if os.path.isdir(cdir):
-        for name in os.listdir(cdir):
-            m = re.fullmatch(re.escape(base) + r"(?: (\d+))?", name)
-            if m:
-                taken = max(taken, int(m.group(1) or 1))
+    for existing in (cdir, os.path.join(workspace, company_dir)):
+        if os.path.isdir(existing):
+            for name in os.listdir(existing):
+                m = re.fullmatch(re.escape(base) + r"(?: (\d+))?", name)
+                if m:
+                    taken = max(taken, int(m.group(1) or 1))
     name = base if taken == 0 else "%s %d" % (base, taken + 1)
     pdir = os.path.join(cdir, name)
     os.makedirs(pdir)
@@ -473,6 +474,7 @@ def track_row(path, url, values):
         if key not in TRACKER_COLUMNS:
             raise SystemExit("unknown tracker column %r; allowed: %s" % (key, ", ".join(TRACKER_COLUMNS)))
     rows = []
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     if os.path.exists(path):
         with open(path, newline="", encoding="utf-8") as fh:
             rows = list(csv.DictReader(fh))
@@ -522,8 +524,8 @@ def summarize(state):
 
 # ---- advance: record agent results and claim the next work in one call -----------------------
 
-SETTING_DEFAULTS = {"max_rounds": 3, "window": 60, "tracker": "tracker.csv",
-                    "open_questions": "open-interview-questions.md", "on_wall": "ask_user"}
+SETTING_DEFAULTS = {"max_rounds": 3, "window": 60, "tracker": "tailored-resumes/tracker.csv",
+                    "open_questions": "experience-collection/open-interview-questions.md", "on_wall": "ask_user"}
 WALL_ERRORS = ("login_wall", "captcha", "verification")
 STAGE_LABELS = {"intake": "Intake", "company": "Company screen", "job_screen": "Job screen",
                 "recruiter_review": "Recruiter review", "recruiter_tailor": "CV tailoring",
@@ -588,6 +590,7 @@ def round_of(job, stage_id):
 
 def queue_questions(path, job_id, job, questions, today=None):
     today = today or date.today()
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     if os.path.exists(path):
         with open(path, encoding="utf-8") as fh:
             text = fh.read()
@@ -841,8 +844,6 @@ def build_parser():
     p.add_argument("--file", required=True)
     p.add_argument("--heading", required=True)
     p.add_argument("--body", required=True)
-    p.add_argument("--title", default="")
-    p.add_argument("--url", default="")
     p.add_argument("--status", default="")
     p.add_argument("--outcome", default="")
     p = sub.add_parser("check-url")
@@ -876,7 +877,7 @@ def main(argv=None):
         return
 
     if args.cmd == "log":
-        log_entry(args.file, args.heading, args.body, args.title, args.url, args.status, args.outcome)
+        log_entry(args.file, args.heading, args.body, args.status, args.outcome)
         return
 
     if args.cmd == "check-url":

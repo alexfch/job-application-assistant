@@ -78,10 +78,10 @@ personas:
     - { max_employees: 100000, persona_id: vp-of-engineering }
   disc_min_confidence: low
 
-cv:                              # the base CV is auto-detected: the one file in this folder named *base-cv.docx
-  experience_collection_path: experience-collection.md
-  absent_experience_path: absent-experience.md   # confirmed "no evidence" answers; the plugin writes to this one itself
-  open_questions_path: open-interview-questions.md   # tailoring questions deferred rather than asked on the spot; the plugin writes to this one itself
+cv:                              # the base CV is auto-detected: the one file in tailored-resumes/ named *base-cv.docx
+  experience_collection_path: experience-collection/experience-evidence.md
+  absent_experience_path: experience-collection/absent-experience.md   # confirmed "no evidence" answers; the plugin writes to this one itself
+  open_questions_path: experience-collection/open-interview-questions.md   # tailoring questions deferred rather than asked on the spot; the plugin writes to this one itself
   filename_pattern: "{candidate}. {position}"
   output_formats: [docx, pdf]
   max_rounds: 3
@@ -106,7 +106,7 @@ pipeline:
   duplicate_window_days: 60       # same posting processed within this many days = already processed, skipped
 
 tracking:
-  tracker_file: tracker.csv
+  tracker_file: tailored-resumes/tracker.csv
 
 job_market_overview:            # recruiter calibration: current hiring pace, gap/tenure norms for your market
   enabled: true

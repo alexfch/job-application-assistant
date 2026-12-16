@@ -1,6 +1,6 @@
 # Seed competency matrix: Engineering Manager
 
-The `xb-engineering-leader` agent starts from this seed, adapts it to the user's target profile (seniority, company size, industry, domain) and saves the result as `experience/competency-matrix.md`. It is a synthesis of the competencies that commonly appear in published engineering-management career ladders and EM interview loops; it is not any single company's framework. For another target role, the leader writes a new section in the same shape.
+The `xb-engineering-leader` agent starts from this seed, adapts it to the user's target profile (seniority, company size, industry, domain) and saves the result as `experience-collection/engagement/competency-matrix.md`. It is a synthesis of the competencies that commonly appear in published engineering-management career ladders and EM interview loops; it is not any single company's framework. For another target role, the leader writes a new section in the same shape.
 
 Each competency has:
 - **Strong evidence:** what convinces a sceptical hiring manager.

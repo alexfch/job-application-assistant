@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Validate experience-collection.md (schema 2, also accepts schema 1 entries).
+"""Validate experience-evidence.md (schema 2, also accepts schema 1 entries).
 
-Usage: python3 validate_experience.py <path/to/experience-collection.md>
+Usage: python3 validate_experience.py <path/to/experience-evidence.md>
 Prints "collection OK" and exits 0, or prints one problem per line and exits 1.
 Fenced code blocks and HTML comments are ignored, so examples in them are not checked.
 """

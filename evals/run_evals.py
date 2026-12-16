@@ -94,7 +94,7 @@ def build_workspace(case, base_dir, root=ROOT):
     import yaml
     ws = os.path.join(base_dir, "workspace")
     ctx = {"workspace": ws, "job_dir": os.path.join(ws, ".pipeline", "eval", "job-001"),
-           "posting_dir": os.path.join(ws, "Acme Corp", "Engineering Manager"), "plugin": root}
+           "posting_dir": os.path.join(ws, "tailored-resumes", "Acme Corp", "Engineering Manager"), "plugin": root}
     for sub in ("reviews", "cv"):
         os.makedirs(os.path.join(ctx["job_dir"], sub))
     os.makedirs(ctx["posting_dir"])
@@ -106,8 +106,11 @@ def build_workspace(case, base_dir, root=ROOT):
     config = deep_merge(config, case.get("config_overrides", {}))
     with open(os.path.join(ctx["workspace"], "config.yaml"), "w", encoding="utf-8") as fh:
         yaml.safe_dump(config, fh, sort_keys=False)
-    for name in ("tailoring-rules.md", "handoff-template.md", "experience-collection.md"):
-        shutil.copyfile(os.path.join(template, name), os.path.join(ws, name))
+    for folder, names in (("tailored-resumes", ("tailoring-rules.md", "handoff-template.md")),
+                          ("experience-collection", ("experience-evidence.md",))):
+        os.makedirs(os.path.join(ws, folder), exist_ok=True)
+        for name in names:
+            shutil.copyfile(os.path.join(template, name), os.path.join(ws, folder, name))
     for key, dest_root in (("files", "job_dir"), ("posting_files", "posting_dir")):
         for dest, src in case.get(key, {}).items():
             place(resolve_fixture(case, src), os.path.join(ctx[dest_root], dest))

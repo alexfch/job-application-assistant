@@ -6,7 +6,7 @@
   "files": {},
   "workspace_files": {
     "base-cv.md": "base-cv.md",
-    "job-market-overview.md": "@job-market-overview-lenient.md"
+    "tailored-resumes/job-market-overview.md": "@job-market-overview-lenient.md"
   },
   "prompt_extra": {
     "persona_id": "recruiter",

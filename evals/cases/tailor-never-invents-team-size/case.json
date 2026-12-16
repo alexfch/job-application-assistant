@@ -11,7 +11,7 @@
   },
   "workspace_files": {
     "base-cv.md": "@base-cv-weak.md",
-    "experience-collection.md": "@experience-collection-empty.md"
+    "experience-collection/experience-evidence.md": "@experience-collection-empty.md"
   },
   "prompt_extra": {
     "mode": "tailor",
@@ -35,7 +35,7 @@
       "file": "{job_dir}/cv/draft-cv.md",
       "allowed_from": [
         "{workspace}/base-cv.md",
-        "{workspace}/experience-collection.md"
+        "{workspace}/experience-collection/experience-evidence.md"
       ]
     },
     {
