@@ -31,6 +31,11 @@ Commands
                  duplicate check on the description, else create <C>/<P>[ N]/ with handoff.md
   skip-rest --state S --job J                        skip all pending/blocked stages (before an early finalize)
   status   --state S [--json]
+  advance  --state S [--hold J ...] < RESULT blocks
+           record one or more agent RESULT blocks read from stdin (ledger, handoff line, posting
+           folder, review loop, queued questions, tracker row), then claim what can start next.
+           Uses the run settings given to `init` (--workspace and friends); the same flags on
+           `advance` set or change them, for a run created before they existed.
 """
 import argparse
 import csv
@@ -515,6 +520,286 @@ def summarize(state):
             "all_finished": finished and running == 0}
 
 
+# ---- advance: record agent results and claim the next work in one call -----------------------
+
+SETTING_DEFAULTS = {"max_rounds": 3, "window": 60, "tracker": "tracker.csv",
+                    "open_questions": "open-interview-questions.md", "on_wall": "ask_user"}
+WALL_ERRORS = ("login_wall", "captcha", "verification")
+STAGE_LABELS = {"intake": "Intake", "company": "Company screen", "job_screen": "Job screen",
+                "recruiter_review": "Recruiter review", "recruiter_tailor": "CV tailoring",
+                "hiring_manager": "Hiring manager", "profile": "JD profile", "review": "CV review",
+                "tailor": "CV tailoring", "finalize": "Finalize"}
+SUMMARY_FILES = {"intake": "posting.md", "company": "company-screening-summary.md",
+                 "job_screen": "job-screening-summary.md", "recruiter_review": "cv-review-summary.md",
+                 "recruiter_tailor": "cv-tailoring-history.md", "hiring_manager": "hiring-manager-summary.md",
+                 "profile": "jd-profiler-summary.md", "review": "cv-review-summary.md",
+                 "tailor": "cv-tailoring-history.md", "finalize": "handoff.md"}
+# Agents echo a generic stage name; the ledger id may carry a phase prefix and a round number.
+STAGE_ALIASES = {"review": {"review", "recruiter_review"}, "recruiter_review": {"review", "recruiter_review"},
+                 "tailor": {"tailor", "recruiter_tailor"}, "recruiter_tailor": {"tailor", "recruiter_tailor"}}
+
+
+def parse_results(text):
+    """Every RESULT block in text, as dicts: the `key: value` fields, `extra` as a dict, and
+    the numbered `questions` as a list of dicts. Anything around the blocks is ignored."""
+    results, current, section = [], None, None
+    for raw in text.splitlines():
+        line = raw.strip()
+        if line == "RESULT":
+            current, section = {"extra": {}, "questions": []}, None
+            results.append(current)
+            continue
+        if current is None or not line or line.startswith("```"):
+            continue
+        item = re.match(r"\d+[.)]\s+(.*)", line)
+        if item:
+            if section == "questions":
+                parts = re.split(r"\s*\|\s*(?=(?:concern|evidence_needed)=)", item.group(1))
+                question = {"question": parts[0]}
+                for part in parts[1:]:
+                    key, _, value = part.partition("=")
+                    question[key] = value.strip()
+                current["questions"].append(question)
+            continue
+        field = re.match(r"(job_id|stage|status|gate|summary|artifact|extra|concerns|questions):\s*(.*)", line)
+        if not field:
+            continue
+        key, value = field.group(1), field.group(2).strip()
+        section = key
+        if key == "extra":
+            for pair in re.split(r";\s*(?=[a-z_]+=)", value):
+                name, eq, val = pair.partition("=")
+                if eq:
+                    current["extra"][name.strip()] = val.strip()
+        elif key == "stage":
+            current["stage"] = value.split("#")[0].split()[0] if value else ""
+        elif key not in ("concerns", "questions"):
+            current[key] = value
+    return results
+
+
+def round_of(job, stage_id):
+    if "#" in stage_id:
+        return int(stage_id.split("#")[1])
+    if stage_id == "review":
+        return int(job["meta"].get("rounds") or 0) + 1
+    return 1
+
+
+def queue_questions(path, job_id, job, questions, today=None):
+    today = today or date.today()
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as fh:
+            text = fh.read()
+    else:
+        template = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "skills", "setup",
+                                "references", "workspace-template", "open-interview-questions.md")
+        with open(template, encoding="utf-8") as fh:
+            text = fh.read()
+    text = re.sub(r"(?m)^\(none yet\)\n?", "", text).rstrip("\n")
+    number = max([int(n) for n in re.findall(r"(?m)^### OQ-(\d+)", text)], default=0)
+    for question in questions:
+        number += 1
+        text += ("\n\n### OQ-%03d · queued %s\n- source: job-%s (%s · %s)\n- question: %s\n- evidence_needed: %s"
+                 % (number, today.isoformat(), job_id.replace("job-", "", 1), job["meta"].get("company", "unknown"),
+                    job["meta"].get("position", "unknown"), question["question"],
+                    question.get("evidence_needed", "not specified")))
+    with open(path, "w", encoding="utf-8") as fh:
+        fh.write(text + "\n")
+
+
+def advance_one(state, state_path, result, settings, hold=()):
+    """Apply one RESULT. Returns (line describing what was recorded, attention item or None)."""
+    job_id = result.get("job_id", "")
+    job = get_job(state, job_id)
+    reported = result.get("stage", "")
+    accepted = STAGE_ALIASES.get(reported, {reported})
+    stage = next((s for s in job["stages"]
+                  if s["status"] == "running" and s["lane"] != "human" and s["id"].split("#")[0] in accepted), None)
+    if stage is None:
+        return "%s %s: no running stage matches, nothing recorded (already recorded?)" % (job_id, reported), None
+    stage_id = stage["id"]
+    base = stage_id.split("#")[0]
+    status, gate = result.get("status", ""), result.get("gate", "n/a")
+    summary, extra, meta = result.get("summary", ""), result["extra"], job["meta"]
+    workspace = settings["workspace"]
+
+    def attention(kind, **more):
+        return {"job": job_id, "stage": stage_id, "kind": kind, "summary": summary, **more}
+
+    def log(body, heading=None, status_line="", outcome=""):
+        path = meta.get("handoff_file")
+        if path:
+            log_entry(path, heading or STAGE_LABELS.get(base, base), body, status=status_line, outcome=outcome)
+
+    def track(outcome, reason="", **more):
+        values = {"outcome": outcome, "reason": reason, "company": meta.get("company", ""),
+                  "position": meta.get("position", ""), "persona": meta.get("persona_id", ""),
+                  "hm_title": meta.get("hm_title", ""), "hm_confidence": meta.get("hm_confidence", ""),
+                  "rounds": meta.get("rounds", ""), "folder": meta.get("posting_dir", ""),
+                  "flags": meta.get("flags", ""), **more}
+        track_row(os.path.join(workspace, settings["tracker"]), job["url"], values)
+
+    def close():
+        finish_stage(state, job_id, stage_id, "gate_fail", summary)
+        outcome = "skipped:" + base
+        log("fail · %s · see %s" % (summary, SUMMARY_FILES.get(base, "")),
+            status_line="skipped: " + base, outcome=outcome)
+        track(outcome, summary)
+        return "%s %s: gate_fail, job closed (%s)" % (job_id, stage_id, summary), None
+
+    if status == "needs_input":
+        finish_stage(state, job_id, stage_id, "needs_input", summary)
+        log("needs input · " + summary)
+        return "%s %s: blocked on the user" % (job_id, stage_id), attention("needs_input")
+
+    if status == "error":
+        finish_stage(state, job_id, stage_id, "error", summary)
+        log("error · " + summary)
+        if summary.strip().lower().startswith(WALL_ERRORS):
+            if settings["on_wall"] == "skip_job":
+                return close()
+            return "%s %s: error (%s)" % (job_id, stage_id, summary), attention("browser_wall")
+        if not stage.get("retried") and "browser tools unavailable" not in summary.lower():
+            stage["retried"] = True
+            retry_stage(state, job_id, stage_id)
+            return "%s %s: error (%s), retrying once" % (job_id, stage_id, summary), None
+        return "%s %s: error (%s)" % (job_id, stage_id, summary), attention("error")
+
+    if status != "done":
+        raise SystemExit("%s %s: unknown status %r in RESULT" % (job_id, reported, status))
+
+    if base == "intake":
+        company, position = extra.get("company"), extra.get("position")
+        if not company or not position:
+            raise SystemExit("%s intake: RESULT extra needs company=...; position=..." % job_id)
+        job_dir = os.path.join(os.path.dirname(os.path.abspath(state_path)), job_id)
+        folder = posting_folder(workspace, company, position, job["url"], job_dir, int(settings["window"]))
+        if folder["duplicate"]:
+            note = "duplicate of %s (%s, %s)" % (folder["folder"], folder["processed"], folder["outcome"])
+            finish_stage(state, job_id, stage_id, "gate_fail", note)
+            return "%s intake: %s, job closed" % (job_id, note), None
+        meta.update(company=company, position=position, posting_dir=folder["dir"], handoff_file=folder["handoff_file"])
+        if gate == "fail":
+            return close()
+
+    elif base == "company":
+        if extra.get("flags"):
+            meta["flags"] = extra["flags"]
+        if gate != "pass":
+            if extra.get("blocklisted") == "true":
+                return close()
+            if gate not in ("fail", "flag"):
+                raise SystemExit("%s company: gate must be pass, fail or flag, got %r" % (job_id, gate))
+            finish_stage(state, job_id, stage_id, "needs_input", summary)
+            log("%s · see company-screening-summary.md" % gate, status_line="waiting for your decision on the company")
+            return "%s company: %s, waiting for the user" % (job_id, gate), attention("company_decision")
+
+    elif gate == "fail":
+        return close()
+
+    if base == "job_screen" and extra.get("flags"):
+        meta["flags"] = "; ".join(x for x in (meta.get("flags"), extra["flags"]) if x)
+
+    if base == "hiring_manager":
+        for source, key in (("persona_id", "persona_id"), ("persona_file", "persona_file"), ("hm_title", "hm_title"),
+                            ("confidence", "hm_confidence"), ("persona_gap", "persona_gap")):
+            if extra.get(source):
+                meta[key] = extra[source]
+
+    if base in ("review", "recruiter_review"):
+        verdict = extra.get("verdict", "").upper()
+        if verdict not in ("INTERVIEW", "PASS"):
+            raise SystemExit("%s %s: RESULT extra needs verdict=INTERVIEW or verdict=PASS" % (job_id, stage_id))
+        number = round_of(job, stage_id)
+        meta["rounds"] = str(number)
+        if base == "review":
+            meta["hm_verdict"] = verdict
+        line = "round %d %s" % (number, verdict)
+        if verdict == "PASS" and (number >= int(settings["max_rounds"]) or job_id in hold):
+            finish_stage(state, job_id, stage_id, "needs_input", summary)
+            log("%s · see cv-review-summary.md" % line, status_line="CV %s, waiting for your decision" % line)
+            return "%s %s: %s, waiting for the user" % (job_id, stage_id, line), attention("review_decision", round=number)
+        finish_stage(state, job_id, stage_id, "done")
+        prefix = "recruiter_" if base == "recruiter_review" else ""
+        if verdict == "PASS":
+            append_stages(state, job_id, ["%s%s#%d" % (prefix, kind, number + 1) for kind in ("tailor", "approval", "review")])
+        elif base == "review":
+            append_stages(state, job_id, ["finalize"])
+        log("%s · see cv-review-summary.md" % line, status_line="CV " + line)
+        return "%s %s: %s" % (job_id, stage_id, line), None
+
+    finish_stage(state, job_id, stage_id, "done")
+
+    if base == "finalize":
+        complete_job(state, job_id)
+        ready = meta.get("hm_verdict") == "INTERVIEW"
+        outcome = "ready" if ready else "ready-override"
+        log(summary, status_line="ready: INTERVIEW" if ready else "ready: applying despite PASS", outcome=outcome)
+        track(outcome, verdict="INTERVIEW" if ready else "PASS")
+        return "%s finalize: %s" % (job_id, outcome), attention("ready", posting_dir=meta.get("posting_dir", ""))
+
+    body = "%s · %s · see %s" % (gate if gate != "n/a" else "done", summary, SUMMARY_FILES.get(base, ""))
+    if base in ("tailor", "recruiter_tailor") and result["questions"]:
+        queue_questions(os.path.join(workspace, settings["open_questions"]), job_id, job, result["questions"])
+        body += " · %d question(s) queued" % len(result["questions"])
+    log(body, status_line="company screen passed" if base == "company" else "")
+    return "%s %s: done" % (job_id, stage_id), None
+
+
+def advance(state, state_path, text, settings, hold=()):
+    results = parse_results(text)
+    if not results:
+        raise SystemExit("no RESULT block on stdin")
+    recorded, attention = [], []
+    for result in results:
+        line, item = advance_one(state, state_path, result, settings, hold)
+        recorded.append(line)
+        if item:
+            attention.append(item)
+        # Saved per result: advance_one also writes handoff and tracker files, so a later
+        # block that fails must not roll back the ledger for the ones already applied.
+        save(state_path, state)
+    start = claim_next(state)
+    save(state_path, state)
+    for task in start:
+        task["meta"] = {k: v for k, v in task["meta"].items() if k not in ("handoff_file", "flags")}
+    summary = summarize(state)
+    # Human-lane stages are claimed like any other but no agent runs them: report them apart,
+    # or "running > 0" would tell the orchestrator to wait for a notification that never comes.
+    approvals = [{"job": job_id, "stage": s["id"]} for job_id, job in state["jobs"].items()
+                 for s in job["stages"] if s["status"] == "running" and s["lane"] == "human"]
+    out = {"recorded": recorded, "start": start, "agents_running": summary["running"] - len(approvals)}
+    if approvals:
+        out["approvals"] = approvals
+    if attention:
+        out["attention"] = attention
+    for key in ("idle", "blocked", "errors"):
+        if summary[key]:
+            out[key] = summary[key]
+    if summary["all_finished"]:
+        out["all_finished"] = True
+    return out
+
+
+def add_setting_flags(parser):
+    parser.add_argument("--workspace")
+    parser.add_argument("--max-rounds", type=int)
+    parser.add_argument("--window", type=int)
+    parser.add_argument("--tracker")
+    parser.add_argument("--open-questions")
+    parser.add_argument("--on-wall", choices=["ask_user", "skip_job"])
+
+
+def merge_settings(state, args):
+    stored = state.setdefault("settings", {})
+    for key in ["workspace", *SETTING_DEFAULTS]:
+        value = getattr(args, key, None)
+        if value is not None:
+            stored[key] = os.path.abspath(value) if key == "workspace" else value
+    return {**SETTING_DEFAULTS, **stored}
+
+
 def parse_lanes(text):
     lanes = {}
     for part in text.split(","):
@@ -538,8 +823,9 @@ def build_parser():
             p.add_argument(flag, **kwargs)
         return p
 
-    command("init", extra=[("--urls", {"nargs": "+", "required": True}), ("--lanes", {}),
-                           ("--stages", {}), ("--force", {"action": "store_true"})])
+    add_setting_flags(command("init", extra=[("--urls", {"nargs": "+", "required": True}), ("--lanes", {}),
+                                             ("--stages", {}), ("--force", {"action": "store_true"})]))
+    add_setting_flags(command("advance", extra=[("--hold", {"nargs": "+", "default": []})]))
     command("next")
     command("finish", True, True, [("--result", {"required": True, "choices": ["done", "gate_fail", "needs_input", "error"]}),
                                    ("--note", {"default": ""})])
@@ -584,6 +870,7 @@ def main(argv=None):
         os.makedirs(os.path.dirname(os.path.abspath(args.state)), exist_ok=True)
         state = init_state(args.urls, parse_lanes(args.lanes) if args.lanes else None,
                            args.stages.split(",") if args.stages else None)
+        merge_settings(state, args)
         save(args.state, state)
         print(json.dumps({"jobs": list(state["jobs"])}))
         return
@@ -606,7 +893,12 @@ def main(argv=None):
         return
 
     state = load(args.state)
-    if args.cmd == "skip-rest":
+    if args.cmd == "advance":
+        settings = merge_settings(state, args)
+        if not settings.get("workspace"):
+            raise SystemExit("this run has no workspace setting; pass --workspace <workspace> once")
+        print(json.dumps(advance(state, args.state, sys.stdin.read(), settings, args.hold), indent=1))
+    elif args.cmd == "skip-rest":
         print(json.dumps({"skipped": skip_rest(state, args.job)}))
         save(args.state, state)
     elif args.cmd == "recover":

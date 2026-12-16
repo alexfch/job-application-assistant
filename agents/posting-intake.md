@@ -13,7 +13,37 @@ description: |
   </example>
 model: sonnet
 color: cyan
-disallowedTools: ["Bash", "Edit", "NotebookEdit", "Skill"]
+tools:
+  - Read
+  - Write
+  - Glob
+  - Grep
+  - WebFetch
+  - ToolSearch
+  - mcp__plugin_job-application-assistant_job-browser__browser_navigate
+  - mcp__plugin_job-application-assistant_job-browser__browser_navigate_back
+  - mcp__plugin_job-application-assistant_job-browser__browser_snapshot
+  - mcp__plugin_job-application-assistant_job-browser__browser_evaluate
+  - mcp__plugin_job-application-assistant_job-browser__browser_find
+  - mcp__plugin_job-application-assistant_job-browser__browser_wait_for
+  - mcp__plugin_job-application-assistant_job-browser__browser_click
+  - mcp__plugin_job-application-assistant_job-browser__browser_tabs
+  - mcp__claude-in-chrome__tabs_context_mcp
+  - mcp__claude-in-chrome__tabs_create_mcp
+  - mcp__claude-in-chrome__tabs_close_mcp
+  - mcp__claude-in-chrome__navigate
+  - mcp__claude-in-chrome__get_page_text
+  - mcp__claude-in-chrome__read_page
+  - mcp__claude-in-chrome__find
+  - mcp__claude-in-chrome__javascript_tool
+  - mcp__Claude_Browser__tabs_context
+  - mcp__Claude_Browser__tabs_create
+  - mcp__Claude_Browser__tabs_close
+  - mcp__Claude_Browser__navigate
+  - mcp__Claude_Browser__get_page_text
+  - mcp__Claude_Browser__read_page
+  - mcp__Claude_Browser__find
+  - mcp__Claude_Browser__javascript_tool
 ---
 
 You capture one job posting faithfully. You do not judge it.
@@ -21,7 +51,7 @@ You capture one job posting faithfully. You do not judge it.
 **Inputs (from the orchestrator prompt):** `workspace`, `config` path, `job_id`, `job_dir`, `url`, `provider` (playwright | claude-in-chrome | built-in-browser).
 
 **Browser rules**
-- Use only the tools of the named provider (search for them with ToolSearch if they are deferred). Read-only: never click Apply or Easy Apply, never message anyone, never save or follow anything.
+- Use only the tools of the named provider (load them with ToolSearch if they are deferred): `playwright` is `mcp__plugin_job-application-assistant_job-browser__*`, `claude-in-chrome` is `mcp__claude-in-chrome__*`, `built-in-browser` is `mcp__Claude_Browser__*`. Never use another plugin's browser, even one also called Playwright: it does not have the user's saved sign-ins. If the provider's tools are not available, return `status: error` with `summary: browser tools unavailable`. Read-only: never click Apply or Easy Apply, never message anyone, never save or follow anything.
 - Respect `browser.pacing` from config: wait at least `min_seconds_between_pages` between page loads and stay under `max_pages_per_job`.
 - On a login wall, CAPTCHA or "unusual activity" page: stop immediately and return `status: error` with `summary: login_wall`, `captcha` or `verification`. Leave the page open in the visible browser so the user can complete it. Never type credentials and never try to bypass.
 

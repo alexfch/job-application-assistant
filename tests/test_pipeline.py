@@ -3,10 +3,14 @@
 Run:  python3 -I tests/test_pipeline.py
 These prove the assembly-line behaviour the orchestrator relies on.
 """
+import contextlib
 import importlib.util
+import io
+import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 from datetime import date, timedelta
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -358,6 +362,263 @@ class DuplicateAndFolderTests(unittest.TestCase):
         again = self.make()
         self.assertTrue(again["duplicate"])
         self.assertEqual(again["outcome"], "skipped:company")
+
+
+def result_block(job, stage, status="done", gate="n/a", extra="", summary="ok", tail=""):
+    return "RESULT\njob_id: %s\nstage: %s\nstatus: %s\ngate: %s\nsummary: %s\nartifact: x\nextra: %s\n%s\n" % (
+        job, stage, status, gate, summary, extra, tail)
+
+
+class AdvanceTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.ws = tmp.name
+        run = os.path.join(self.ws, ".pipeline", "run")
+        os.makedirs(os.path.join(run, "job-001"))
+        with open(os.path.join(run, "job-001", "job-description.md"), "w") as fh:
+            fh.write("Lead the payments team.")
+        self.path = os.path.join(run, "state.json")
+        self.state = pipeline.init_state(["https://x/1"])
+        self.settings = {**pipeline.SETTING_DEFAULTS, "workspace": self.ws}
+        pipeline.claim_next(self.state)
+
+    def step(self, *args, hold=(), **kwargs):
+        return pipeline.advance(self.state, self.path, result_block("job-001", *args, **kwargs), self.settings, hold)
+
+    def intake(self, **kwargs):
+        return self.step("intake", extra="company=Acme; position=EM; Payments; posting_status=open", **kwargs)
+
+    def to_recruiter(self):
+        self.intake()
+        self.step("company", gate="pass")
+        return self.step("job_screen", gate="pass")
+
+    def to_review(self):
+        self.to_recruiter()
+        self.step("recruiter_review", extra="verdict=INTERVIEW; round=1")
+        self.step("hiring_manager", extra="persona_id=cto; persona_file=/p/cto.md; hm_title=CTO; confidence=inferred; persona_gap=none")
+        return self.step("profile")
+
+    def job(self):
+        return self.state["jobs"]["job-001"]
+
+    def read(self, *parts):
+        with open(os.path.join(self.ws, *parts), encoding="utf-8") as fh:
+            return fh.read()
+
+    def test_parser_keeps_semicolons_inside_values_and_reads_questions(self):
+        text = "chatter\n```\n" + result_block("job-001", "tailor", extra="flags=a; b; pages=2",
+               tail="questions:\n1. Team size? | concern=2 | evidence_needed=headcount | by year\n2. Budget?") + "```\n"
+        [parsed] = pipeline.parse_results(text)
+        self.assertEqual(parsed["extra"], {"flags": "a; b", "pages": "2"})
+        self.assertEqual(parsed["questions"], [
+            {"question": "Team size?", "concern": "2", "evidence_needed": "headcount | by year"}, {"question": "Budget?"}])
+
+    def test_intake_creates_folder_stores_meta_and_claims_company(self):
+        out = self.intake(gate="pass")
+        meta = self.job()["meta"]
+        self.assertEqual(meta["position"], "EM; Payments")
+        self.assertTrue(os.path.exists(meta["handoff_file"]))
+        self.assertEqual([t["stage"] for t in out["start"]], ["company"])
+
+    def test_duplicate_intake_closes_the_job(self):
+        pipeline.posting_folder(self.ws, "Acme", "EM; Payments", "https://x/0",
+                                os.path.join(self.ws, ".pipeline", "run", "job-001"))
+        out = self.intake(gate="pass")
+        self.assertIn("duplicate of", self.job()["closed_reason"])
+        self.assertTrue(out["all_finished"])
+
+    def test_closed_posting_is_skipped_logged_and_tracked(self):
+        self.intake(gate="fail", summary="posting closed")
+        self.assertEqual(self.job()["status"], "closed")
+        self.assertIn("outcome: skipped:intake", self.read("Acme", "EM; Payments", "handoff.md"))
+        self.assertIn("skipped:intake", self.read("tracker.csv"))
+
+    def test_company_flag_and_fail_wait_for_the_user(self):
+        for gate in ("flag", "fail"):
+            with self.subTest(gate=gate):
+                self.setUp()
+                self.intake()
+                out = self.step("company", gate=gate, extra="blocklisted=false; flags=layoffs; churn")
+                self.assertEqual(out["attention"][0]["kind"], "company_decision")
+                self.assertEqual(out["start"], [])
+                self.assertEqual(pipeline.current_stage(self.job())["status"], "blocked")
+                self.assertEqual(self.job()["meta"]["flags"], "layoffs; churn")
+
+    def test_blocklisted_company_closes_without_asking(self):
+        self.intake()
+        out = self.step("company", gate="fail", extra="blocklisted=true")
+        self.assertNotIn("attention", out)
+        self.assertEqual(self.job()["status"], "closed")
+
+    def test_job_screen_fail_closes_and_flag_continues(self):
+        self.intake()
+        self.step("company", gate="pass")
+        out = self.step("job_screen", gate="flag", extra="flags=no salary")
+        self.assertEqual(out["start"][0]["stage"], "recruiter_review")
+        self.assertEqual(self.job()["meta"]["flags"], "no salary")
+        self.setUp()
+        self.intake()
+        self.step("company", gate="pass")
+        self.step("job_screen", gate="fail")
+        self.assertEqual(self.job()["status"], "closed")
+
+    def test_recruiter_interview_continues_to_hiring_manager(self):
+        self.to_recruiter()
+        out = self.step("recruiter_review", extra="verdict=INTERVIEW; round=1")
+        self.assertEqual(out["start"][0]["stage"], "hiring_manager")
+        self.assertEqual(self.job()["meta"]["rounds"], "1")
+
+    def test_recruiter_pass_appends_a_loop_and_claims_the_tailor(self):
+        self.to_recruiter()
+        out = self.step("recruiter_review", extra="verdict=PASS; round=1")
+        self.assertEqual(out["start"][0]["stage"], "recruiter_tailor#2")
+        ids = [s["id"] for s in self.job()["stages"]]
+        at = ids.index("recruiter_tailor#2")
+        self.assertEqual(ids[at:at + 4], ["recruiter_tailor#2", "recruiter_approval#2", "recruiter_review#2", "hiring_manager"])
+
+    def test_generic_stage_name_resolves_to_the_running_prefixed_stage(self):
+        self.to_recruiter()
+        self.step("recruiter_review", extra="verdict=PASS")
+        out = self.step("tailor")
+        self.assertIn("recruiter_tailor#2: done", out["recorded"][0])
+        self.assertEqual(out["start"][0]["stage"], "recruiter_approval#2")
+
+    def test_repeated_notification_is_a_no_op(self):
+        self.intake()
+        before = [dict(s) for s in self.job()["stages"]]
+        out = self.intake()
+        self.assertIn("nothing recorded", out["recorded"][0])
+        self.assertEqual(before, self.job()["stages"])
+
+    def test_claimed_approvals_are_not_reported_as_running_agents(self):
+        self.to_recruiter()
+        self.step("recruiter_review", extra="verdict=PASS")
+        out = self.step("tailor")
+        self.assertEqual(out["agents_running"], 0)
+        self.assertEqual(out["approvals"], [{"job": "job-001", "stage": "recruiter_approval#2"}])
+
+    def test_agent_result_never_completes_a_human_stage(self):
+        self.to_recruiter()
+        self.step("recruiter_review", extra="verdict=PASS")
+        self.step("tailor")
+        out = self.step("recruiter_approval")
+        self.assertIn("nothing recorded", out["recorded"][0])
+
+    def test_pass_at_max_rounds_waits_for_the_user(self):
+        self.settings["max_rounds"] = 1
+        self.to_recruiter()
+        out = self.step("recruiter_review", extra="verdict=PASS")
+        self.assertEqual(out["attention"][0]["kind"], "review_decision")
+        self.assertNotIn("recruiter_tailor#2", [s["id"] for s in self.job()["stages"]])
+
+    def test_hold_stops_a_loop_before_max_rounds(self):
+        self.to_recruiter()
+        out = self.step("recruiter_review", extra="verdict=PASS", hold=("job-001",))
+        self.assertEqual(out["attention"][0]["kind"], "review_decision")
+
+    def test_hiring_manager_meta_and_round_numbering(self):
+        self.to_review()
+        self.assertEqual(self.job()["meta"]["hm_confidence"], "inferred")
+        out = self.step("review", extra="verdict=PASS")
+        self.assertEqual(self.job()["meta"]["rounds"], "2")
+        self.assertEqual(out["start"][0]["stage"], "tailor#3")
+
+    def test_questions_are_queued_with_increasing_ids(self):
+        self.to_recruiter()
+        self.step("recruiter_review", extra="verdict=PASS")
+        path = os.path.join(self.ws, "open-interview-questions.md")
+        with open(path, "w") as fh:
+            fh.write("# Open\n\n### OQ-041 · queued 2026-01-01\n- question: old\n")
+        self.step("tailor", tail="questions:\n1. Team size? | concern=1 | evidence_needed=headcount\n2. Budget? | concern=2 | evidence_needed=amount")
+        text = self.read("open-interview-questions.md")
+        self.assertIn("### OQ-042", text)
+        self.assertIn("### OQ-043", text)
+        self.assertIn("- source: job-001 (Acme · EM; Payments)", text)
+        self.assertIn("- evidence_needed: amount", text)
+
+    def test_missing_questions_file_is_created_from_the_template(self):
+        self.to_recruiter()
+        self.step("recruiter_review", extra="verdict=PASS")
+        self.step("tailor", tail="questions:\n1. Team size? | evidence_needed=headcount")
+        text = self.read("open-interview-questions.md")
+        self.assertIn("# Open interview questions", text)
+        self.assertNotIn("(none yet)", text)
+
+    def test_interview_to_finalize_to_ready(self):
+        self.to_review()
+        out = self.step("review", extra="verdict=INTERVIEW")
+        self.assertEqual(out["start"][0]["stage"], "finalize")
+        out = self.step("finalize")
+        self.assertEqual(out["attention"][0]["kind"], "ready")
+        self.assertTrue(out["all_finished"])
+        self.assertIn("outcome: ready\n", self.read("Acme", "EM; Payments", "handoff.md"))
+        self.assertIn("INTERVIEW", self.read("tracker.csv"))
+
+    def test_finalize_without_a_hiring_manager_interview_is_an_override(self):
+        self.to_recruiter()
+        self.step("recruiter_review", extra="verdict=PASS", hold=("job-001",))
+        pipeline.skip_rest(self.state, "job-001")
+        pipeline.append_stages(self.state, "job-001", ["finalize"])
+        pipeline.claim_next(self.state)
+        self.step("finalize")
+        self.assertIn("ready-override", self.read("tracker.csv"))
+
+    def test_error_retries_once_then_asks(self):
+        out = self.step("intake", status="error", summary="page timed out")
+        self.assertIn("retrying once", out["recorded"][0])
+        self.assertEqual(out["start"][0]["stage"], "intake")
+        out = self.step("intake", status="error", summary="page timed out")
+        self.assertEqual(out["attention"][0]["kind"], "error")
+
+    def test_login_wall_asks_or_skips_per_setting(self):
+        out = self.step("intake", status="error", summary="login_wall")
+        self.assertEqual(out["attention"][0]["kind"], "browser_wall")
+        self.setUp()
+        self.settings["on_wall"] = "skip_job"
+        self.step("intake", status="error", summary="captcha")
+        self.assertEqual(self.job()["status"], "closed")
+
+    def test_unreadable_verdict_is_rejected_before_anything_changes(self):
+        self.to_recruiter()
+        with self.assertRaises(SystemExit):
+            self.step("recruiter_review", extra="round=1")
+        self.assertEqual(pipeline.current_stage(self.job())["status"], "running")
+
+    def test_cli_stores_settings_at_init_and_reads_stdin(self):
+        path = os.path.join(self.ws, ".pipeline", "run", "cli.json")
+        with contextlib.redirect_stdout(io.StringIO()):
+            pipeline.main(["init", "--state", path, "--urls", "https://x/1", "--workspace", self.ws, "--max-rounds", "5"])
+            pipeline.main(["next", "--state", path])
+        out = io.StringIO()
+        block = result_block("job-001", "intake", gate="pass", extra="company=Acme; position=EM")
+        with mock.patch("sys.stdin", io.StringIO(block)), contextlib.redirect_stdout(out):
+            pipeline.main(["advance", "--state", path])
+        self.assertEqual(json.loads(out.getvalue())["start"][0]["stage"], "company")
+        self.assertEqual(pipeline.load(path)["settings"]["max_rounds"], 5)
+
+
+class BrowserAgentToolAllowlistTests(unittest.TestCase):
+    """Without an allowlist these agents inherit every session tool, including other plugins' browsers."""
+
+    def frontmatter(self, name):
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        with open(os.path.join(root, "agents", name + ".md"), encoding="utf-8") as fh:
+            return fh.read().split("\n---\n")[0]
+
+    def test_browser_agents_only_see_supported_browser_servers(self):
+        allowed = ("mcp__plugin_job-application-assistant_job-browser__", "mcp__claude-in-chrome__", "mcp__Claude_Browser__")
+        for name in ("posting-intake", "company-screener"):
+            with self.subTest(agent=name):
+                head = self.frontmatter(name)
+                self.assertNotIn("disallowedTools", head)
+                tools = [l[4:] for l in head.split("\ntools:\n")[1].splitlines() if l.startswith("  - ")]
+                self.assertIn("ToolSearch", tools)
+                self.assertNotIn("Bash", tools)
+                for tool in tools:
+                    if tool.startswith("mcp__"):
+                        self.assertTrue(tool.startswith(allowed), tool)
 
 
 if __name__ == "__main__":

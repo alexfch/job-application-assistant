@@ -25,13 +25,17 @@ Drive each posting through an assembly line of stage agents. Postings flow indep
 6. **Access:** match each distinct domain to `browser.sites`. For sites with `requires_login`, check the session with the configured provider (open the site and look for `logged_in_marker`, or a login wall). If expired, ask the user to sign in again in the visible browser (including any CAPTCHA or verification step) and wait; the profile saves the new session by itself. One profile covers all sites, so sign in to each expired site in turn, then re-check. Domains not in `sites` use WebFetch; warn that some may block.
 7. **Tools:** check `which soffice`. **Missing it is a hard stop**, like the other checks in this step: `cv-tailor`'s page-count fit loop (tailor step 6) and the final PDF export both render through LibreOffice, so without it every job would produce a draft whose page count and PDF were never actually verified. Tell the user to run the `setup` skill again (it checks and offers to install this), or install it themselves with `brew install --cask libreoffice`, and stop before dispatching anything. Then check `which pandoc`; if missing, also check `python3 -c "import docx"` — either one lets `persona-reviewer` extract `.docx` text. If both are missing, warn (not a stop) that review text extraction will be less reliable. Finally check `which pdftoppm`; if missing, warn (not a stop) that visual page-image QC is unavailable. On macOS (`uname -s` = `Darwin`), also check whether `<workspace>/.claude/settings.local.json` sets `env.FONTCONFIG_FILE`; if it does not, warn (not a stop) that LibreOffice may silently substitute fonts and get CV page counts wrong, and tell the user to run the `setup` skill again to check and fix it — do not run the font probe itself here, it's a one-time setup concern, not a per-run one.
 8. **Job market overview:** this is once per workspace, not per job — do it here, before Step 1, never inside the per-job loop. If `job_market_overview.enabled` is `false`, skip this item entirely. Otherwise read `<workspace>/job-market-overview.md`'s `refresh_due` frontmatter field (missing file = due now). If it is missing or its due date has passed, dispatch the `job-market-researcher` agent once and wait for it before continuing (it needs no browser, so it does not compete with the browser lane). On `status: done`, continue normally. On `status: error` (for example no WebSearch available), tell the user plainly, once, that reviews will proceed without current market calibration until this can run, and continue the pre-flight regardless — never a hard stop, unlike the checks above.
-9. Create the run folder `<workspace>/.pipeline/<YYYYMMDD-HHMM>/`. If the user said "continue the last run", reuse the newest run instead and run `$PIPE recover --state <run>/state.json` first.
+9. Create the run folder `<workspace>/.pipeline/<YYYYMMDD-HHMM>/`. If the user said "continue the last run", reuse the newest run instead and run `$PIPE recover --state <run>/state.json` first. A run started by an older version of this plugin has no stored settings: add the Step 1 settings flags (`--workspace` and the rest) to its first `advance` call.
 
 ## Step 1: Initialize
 
 ```
-$PIPE init --state <run>/state.json --urls <u1> <u2> ... --lanes browser=1,llm=<pipeline.concurrency.llm>
+$PIPE init --state <run>/state.json --urls <u1> <u2> ... --lanes browser=1,llm=<pipeline.concurrency.llm> \
+  --workspace <workspace> --max-rounds <cv.max_rounds> --window <pipeline.duplicate_window_days> \
+  --tracker <tracking.tracker_file> --open-questions <cv.open_questions_path> --on-wall <browser.on_captcha_or_login_wall>
 ```
+
+The run stores these settings for `advance` (Step 2). Leave out any flag whose value is not in the config: the script has the same defaults.
 
 Do not set a `human` lane limit: it is deliberately left unconfigured so it is unbounded (see `scripts/pipeline.py`). Nothing is dispatched for a human-lane stage, so there is no real concurrency to cap; capping it would let only one job's `approval#N` surface per `next` call, breaking `approval_mode: batch`.
 
@@ -41,9 +45,9 @@ Create `<run>/<job-id>/reviews/` and `<run>/<job-id>/cv/` for each job. Create o
 
 ## Step 2: Scheduler loop
 
-Repeat until nothing is running and `next` returns nothing:
+**One call per completion.** Every turn of yours re-reads this whole conversation, so bookkeeping spread over several calls is the most expensive thing this pipeline can do. `$PIPE advance` does all of it in one.
 
-1. `$PIPE next --state S`. It claims every task that may start now and prints them under `start`.
+1. Start the loop with `$PIPE next --state S`. It claims every task that may start now and prints them under `start`.
 2. Launch **all** claimed agent tasks in a single message, each with `run_in_background: true`. Build each prompt from `references/stage-prompts.md`. Stage → agent:
 
 | Stage | Agent (`job-application-assistant:`) | Lane |
@@ -60,39 +64,53 @@ Repeat until nothing is running and `next` returns nothing:
 | `tailor#N`, `finalize` | `cv-tailor` | llm |
 | `approval#N` | none: you handle it (Step 4) | human |
 
-A claimed item in the `human` lane (`approval#N`, `recruiter_approval#N`) has no agent and will never produce a completion notification: route it to Step 4 in the same pass instead of waiting for one. "Nothing is running" in this loop's exit condition means no *agent* task is in flight; claimed human-lane items waiting for you are expected and are resolved by Step 4, not by further polling.
+A claimed item in the `human` lane (`approval#N`, `recruiter_approval#N`) has no agent and will never produce a completion notification: it waits for Step 4.
 
-3. On each completion notification, parse the `RESULT` block and record it:
-   - **Intake `status: done` -> open the posting folder (see "Posting folder and handoff") before anything else.** If it is a duplicate, the job ends there.
-   - **Company stage (`company`):** `gate: pass` -> `finish --result done` and continue **without asking the user**. `gate: fail` or `flag` (red flags, or the screener is not sure) -> log one line to the handoff pointing to `company-screening-summary.md`, set its status to `waiting for your decision on the company`, and `$PIPE finish ... --result needs_input --note "<summary>"`. The job waits; no posting analysis runs for it until the user decides (Step 4, "Company decision"). Exception: `blocklisted=true` -> treat as `gate_fail` straight away (the user's own blocklist), no question.
-   - **Other stages:** `gate: fail` -> `$PIPE finish ... --result gate_fail --note "<summary>"`, log one line pointing to the agent's summary file (it already holds the full findings), set the handoff status to `skipped: <stage>` and the record outcome to `skipped:<stage>`, and write the tracker row (`outcome: skipped:<stage>`, `reason`).
-   - `status: done` otherwise -> `$PIPE finish ... --result done`. Store useful values with `$PIPE set` (`company`, `position` after intake; `persona_id`, `persona_file`, `hm_title`, `hm_confidence`, `persona_gap` after the hiring-manager stage; `flags`).
-   - **`tailor#N`/`recruiter_tailor#N` with a non-empty `questions` list:** the stage's own `status` is still `done` — a gap never blocks the job. Before continuing, **append each one to `<workspace>/<cv.open_questions_path>`** (default `open-interview-questions.md`): grep the file for the highest existing `### OQ-<n>` to pick the next id, then write `source: job-<id> (<company> · <position>)`, `added: <today's date>`, the `question:` and `evidence_needed:` verbatim from the `RESULT`, and `tags:` if the concern's lens suggests an obvious one. Create the file from the setup template if it does not exist yet. This is the other file besides `absent_experience_path` and config that you write to directly without asking first — it only ever records what the stage agent just reported, never anything you invent. Log one line noting how many were queued; do not show them to the user now.
-   - `status: needs_input` -> `finish --result needs_input` (see Step 4). Nothing but the `company` gate reaches this path anymore — `cv-tailor` never returns `needs_input`.
-   - `status: error`: for `login_wall` (session expired), `captcha` or `verification`, the browser lane is stuck and the agent has left the page open in the visible browser. Ask the user to sign in again or complete the CAPTCHA or verification step in that window, never by typing credentials for them, then `$PIPE retry` the stage once they confirm. If they would rather not, `gate_fail` that job (`skipped:<stage>`). `browser.on_captcha_or_login_wall: skip_job` skips without asking. Other browser jobs wait in the lane meanwhile; LLM-lane work for other jobs continues. Any other error: `retry` once, then ask.
-   - `review`/`recruiter_review` results (and their `#N` continuations): apply Step 3 immediately for that job.
-   - **Log every completed stage as one line in the job's handoff file** (see below), whatever its outcome.
-4. After **every** completion call `next` again; newly runnable work for other jobs may already be waiting.
+3. When an agent finishes, pass its `RESULT` block, unchanged, to `advance`. If several have finished, pass all their blocks in the same call:
+
+```
+$PIPE advance --state S <<'RESULTS'
+<the RESULT block(s), exactly as returned>
+RESULTS
+```
+
+That one call records each result and then claims the next work. It does all of this itself, so **do not also run `finish`, `set`, `append`, `log`, `track`, `posting-folder` or `next` for it, and do not read the agents' files**:
+
+- intake: the duplicate check, the posting folder and `handoff.md`, and `company` / `position` / `posting_dir`;
+- every gate: pass or close, the handoff line, status and outcome, and the tracker row for a closed job;
+- a company `fail` or `flag`: the job waits for the user's decision (a blocklisted company is closed at once);
+- the hiring-manager values (persona, title, confidence, gap);
+- a review verdict: the round count, and either the next tailor/approval/review round, `finalize`, or a wait for the user when it is a PASS at `cv.max_rounds`;
+- a tailor's deferred `questions`: queued in `open_questions_path` for the experience builder. Do not show them to the user now;
+- finalize: the job is marked done, with its outcome, handoff line and tracker row;
+- an ordinary agent error: one automatic retry.
+
+4. Act on what it prints:
+   - `start`: dispatch those agents now, as in item 2.
+   - `attention`: things only you can handle. `company_decision`, `review_decision`, `needs_input` -> Step 4. `ready` -> send the files (Step 5). `error` -> it already failed its retry: tell the user and ask. `browser_wall` -> ask the user to sign in again or complete the CAPTCHA or verification step in the visible browser, never by typing credentials for them, then `$PIPE retry --job J --stage X` once they confirm; if they would rather not, `$PIPE finish --job J --stage X --result gate_fail --note "user decision"`.
+   - `approvals`, `blocked`: everything waiting for the user; handle it in Step 4, at the time `approval_mode` says. `errors`: failed stages still waiting from earlier.
+   - Nothing to start and `agents_running` above 0: end your turn and wait for the next completion. Do not poll and do not narrate.
+   - `recorded` says `nothing recorded (already recorded?)`: a repeated notification for a result you already passed in. Ignore it.
+5. If an agent died without returning a `RESULT`, record it by hand: `$PIPE finish --job J --stage X --result error --note "<what happened>"`, then `$PIPE retry` once.
 
 The `llm` lane runs several jobs in parallel; the `browser` lane runs one at a time, oldest job first. That is what gives the assembly-line flow: while posting 1 is in profile or review, posting 2 is already in company research and posting 3 in intake.
 
-## Step 3: Review outcome (per job, as soon as its verdict arrives)
+## Step 3: Review loops and decisions
 
 Every job runs **two** review/tailor loops back to back, against the recruiter persona first and the hiring-manager persona second, sharing one continuous round counter and one working draft (`<job_dir>/cv/draft-cv.<ext>`) — see "Recruiter screen, then hiring manager" below. Round 1 of the whole job (`recruiter_review`) reviews the base CV; every later `review#N`/`recruiter_review#N` reviews the tailored draft after round N-1's tailoring, whichever phase it belongs to.
 
-**Recruiter screen** (`recruiter_review`, `recruiter_review#N`):
+`advance` applies the verdicts: a recruiter `INTERVIEW` moves on to `hiring_manager`, a hiring-manager `INTERVIEW` adds `finalize`, and a `PASS` below `cv.max_rounds` adds the next tailor, approval and review round. One call is yours to make: **if a PASS repeats or contradicts the previous round's concerns, stop the loop early** by adding `--hold <job-id>` to that `advance` call, which makes it wait for the user as it would at `cv.max_rounds`.
 
-- `INTERVIEW` -> the recruiter would forward it. `$PIPE finish ... --result done`, `set rounds` to the round this verdict was on (so the hiring-manager phase, and the final tracker row, count from the true total rather than assuming the recruiter screen took exactly one round), and log one line; do **not** append anything — `hiring_manager` is already the next stage in the default list, so the scheduler moves on by itself.
-- `PASS` and round < `cv.max_rounds` -> `$PIPE append --job J --stages recruiter_tailor#N,recruiter_approval#N,recruiter_review#N` (N = next round number) and `set rounds`.
-- `PASS` at `cv.max_rounds`, or the same concerns repeating or contradicting across rounds: stop looping. Say plainly that the CV cannot honestly answer a live recruiter concern (a real gap, not wording) and ask whether to **proceed to the hiring manager anyway** (the recruiter-phase concerns are recorded as unresolved and carried into the handoff), continue another recruiter round, or drop the job. Do not keep rewording. "Proceed anyway" is a gate override, not a skip: `$PIPE finish --job J --stage recruiter_review(#N) --result done --note "user chose to proceed past the recruiter screen"`, `$PIPE set --key recruiter_override --value "<unresolved concerns>"`, log the decision — the job still continues into `hiring_manager` normally.
+On a `review_decision`, say plainly that the CV cannot honestly answer a live concern (a real gap, not wording; do not keep rewording) and ask:
 
-**Hiring-manager persona review** (`review`, `review#N`), once the recruiter screen has cleared or been overridden:
+- **Recruiter phase:** proceed to the hiring manager anyway, continue another recruiter round, or drop the job. Proceed is a gate override, not a skip: `$PIPE finish --job J --stage <stage> --result done --note "user chose to proceed past the recruiter screen"` and `$PIPE set --job J --key recruiter_override --value "<unresolved concerns>"`.
+- **Hiring-manager phase:** finalize anyway (they apply with this version despite PASS), continue another round, or drop. Finalize anyway: `$PIPE skip-rest --job J`, then `$PIPE append --job J --stages finalize`.
+- **Another round, either phase:** `$PIPE finish --job J --stage <stage> --result done`, then `$PIPE append --job J --stages tailor#N,approval#N,review#N` with N = that round + 1 (prefix all three with `recruiter_` in the recruiter phase).
+- **Drop:** `$PIPE finish --job J --stage <stage> --result gate_fail --note "user decision: <reason>"`, then log it and write the tracker row as in "Posting folder and handoff".
 
-- `INTERVIEW` -> `$PIPE append --job J --stages finalize`. `cv-tailor` in final mode packages the result into the job's posting folder.
-- `PASS` and round < `cv.max_rounds` -> `$PIPE append --job J --stages tailor#N,approval#N,review#N` (N = next round number) and `set rounds`.
-- `PASS` at `cv.max_rounds`, or the same concerns repeating or contradicting across rounds: stop looping for this job. Say plainly that the CV cannot honestly answer a live fear (a real experience gap, not wording) and ask whether to **finalize anyway** (the user applies with this version despite PASS), continue another round, or drop. Do not keep rewording.
+Chain the commands for one decision in a single shell call, ending with `$PIPE next --state S` to claim what it unblocked.
 
-**The verdict is advice, not a gate on the user, in either phase.** The user may decide to apply with the tailored CV even on a recruiter PASS or a hiring-manager PASS, at any point: after any review, at an approval, or later in a new session. When they say so, run `$PIPE skip-rest --job J`, then `$PIPE append --job J --stages finalize`. Finalize uses the latest draft (`<job_dir>/cv/draft-cv.docx`), or a copy of `base_cv` if no tailoring happened yet, and the handoff records `override` and the unresolved concerns from whichever phase was skipped. Never refuse, lecture, or re-run the review to talk them out of it.
+**The verdict is advice, not a gate on the user, in either phase.** The user may decide to apply with the tailored CV even on a recruiter PASS or a hiring-manager PASS, at any point: after any review, at an approval, or later in a new session. When they say so, run `$PIPE skip-rest --job J`, then `$PIPE append --job J --stages finalize`, then `$PIPE next`. Finalize uses the latest draft (`<job_dir>/cv/draft-cv.docx`), or a copy of `base_cv` if no tailoring happened yet, and the handoff records `override` and the unresolved concerns from whichever phase was skipped. Never refuse, lecture, or re-run the review to talk them out of it.
 
 ### Recruiter screen, then hiring manager
 
@@ -102,7 +120,9 @@ Every job runs **two** review/tailor loops back to back, against the recruiter p
 
 Everything the user must decide happens here, in the main conversation, while background agents keep running.
 
-**Timing.** `pipeline.approval_mode: batch` (default): wait until no *agent* tasks are running and `next` returns nothing for the `browser`/`llm` lanes, then handle all blocked and approval items together, grouped by job — the unbounded `human` lane means every job currently waiting on you comes back from the same `next` call, so this is a real single batch, not a queue of one. `per_job`: handle each as it appears.
+After applying the user's answers, run `$PIPE next --state S` in the same shell call to claim what they unblocked, and go back to the Step 2 loop.
+
+**Timing.** `pipeline.approval_mode: batch` (default): wait until `advance` reports `agents_running: 0` and nothing to start for the `browser`/`llm` lanes, then handle all blocked and approval items together, grouped by job — the unbounded `human` lane means every job currently waiting on you comes back from the same `next` call, so this is a real single batch, not a queue of one. `per_job`: handle each as it appears.
 
 **Company decision** (`blocked` stage `company`). Ask only for companies the screener did not clear:
 1. For each, show: company, the red flags or uncertainties with their evidence, sources and dates, and what could not be verified. Keep it short and factual; do not push a recommendation.
@@ -120,11 +140,7 @@ Companies the screener cleared are never put to the user.
 
 ## Posting folder and handoff
 
-**When:** the moment intake returns `status: done` with the company and position (whatever its gate, a closed posting included), before any other stage. A name cannot exist earlier. If intake returns an error, no folder is made.
-
-1. Run `$PIPE posting-folder --workspace <workspace> --company "<company>" --position "<position>" --url <url> --from-dir <job_dir> --window <pipeline.duplicate_window_days>`. It prints JSON.
-2. **`duplicate: true`:** the same position at this company, with the same description, was processed within the window. Close the job: `$PIPE finish --job J --stage intake --result gate_fail --note "duplicate of <folder> (<processed>, <outcome>)"`. Nothing is created or logged, and the original's tracker row stays as it is. Report it at the end as "already processed on <date>: <outcome>, <folder>".
-3. **Otherwise** the script created `<workspace>/<Company>/<Position>/` (`<Position> 2`, `3`, ... when that name is taken, for example a re-posting after the window or a different posting with the same title) holding `handoff.md`, `posting.md` and `job-description.md`. Store `$PIPE set --job J --key posting_dir --value <dir>` and `--key handoff_file --value <dir>/handoff.md`. Pass `posting_dir` in every later stage prompt.
+`advance` opens the posting folder the moment intake returns `status: done` (a closed posting included), before any other stage: `<workspace>/<Company>/<Position>/` (`<Position> 2`, `3`, ... when that name is taken) holding `handoff.md`, `posting.md` and `job-description.md`. If the same position at this company, with the same description, was processed within the window, no folder is made and the job is closed as a duplicate; report it at the end as "already processed on <date>: <outcome>, <folder>". Pass `posting_dir` (in each claimed task's `meta`) in every later stage prompt.
 
 The posting folder holds, and only holds:
 
@@ -139,23 +155,21 @@ The posting folder holds, and only holds:
 
 Working drafts and full artifacts stay in `.pipeline/`.
 
-**The handoff is the front page, not a copy of the findings.** You are the only writer of its record and event lines. Append one short line per event:
+**The handoff is the front page, not a copy of the findings.** `advance` writes the line for every agent result. You add one short line only for what the user decided (company decision, approval or corrections, a review decision, `PASS - user chose to apply anyway`), in the same shell call as the command that applies the decision:
 
 ```
-$PIPE log --file <handoff_file> --heading "<what happened>" --body "<verdict or gate and the file to open>" [--status "<one-line status>"] [--outcome <record outcome>]
+$PIPE log --file <handoff_file> --heading "<what happened>" --body "<the decision>" [--status "<one-line status>"] [--outcome <record outcome>]
 ```
 
-- `--status` rewrites the Status line (for example `company screen passed`, `skipped: company screen`, `CV round 2 PASS, N questions queued`, `ready: INTERVIEW`, `ready: applying despite PASS`).
+- `--status` rewrites the Status line (for example `skipped: company (your decision)`).
 - `--outcome` sets the machine-readable `outcome` in the record at the top, which the duplicate check reports later: `in-progress` (initial), `skipped:<stage>`, `ready`, `ready-override`, `pass-open` (stopped at PASS and not finalized).
-- Events to log: each stage's gate or verdict with the name of its summary file; your decisions (company decision, questions queued to `open_questions_path`, approval or corrections, final decision, `PASS - user chose to apply anyway`). Do not read the agents' files to copy their content: the file name is enough.
+- A job the user drops also needs its tracker row: `$PIPE track --file <workspace>/<tracker_file> --url U --set outcome=skipped:<stage> reason="user decision" company=... position=...`.
 
 ## Step 5: Finalize and report
 
 When `finalize` is next for a job, dispatch `cv-tailor` in final mode with `posting_dir`, `base_cv` and the final verdict (`INTERVIEW` or `PASS-override`). It writes the CV files into the posting folder and fills the **Application summary** in `handoff.md`; it does not touch the execution log or the record at the top.
 
-When it returns:
-- `$PIPE complete --job J`; log the final decision as one line; set status to `ready` and the record outcome to `ready` (or `ready-override`); upsert the tracker row (`$PIPE track --file <workspace>/<tracker_file> --url U --set outcome=ready company=... position=... persona=... hm_title=... hm_confidence=... rounds=... verdict=<INTERVIEW|PASS> folder=<posting_dir> flags=...`). Use `outcome=ready-override` when the user applied despite PASS.
-- Send the CV files and `handoff.md` with SendUserFile.
+When it returns, pass its `RESULT` to `advance` like any other. That completes the job and writes the outcome (`ready`, or `ready-override` when there was no hiring-manager INTERVIEW), the handoff line and the tracker row. On the `ready` attention item, send the CV files and `handoff.md` from its `posting_dir` with SendUserFile.
 
 Finish with a short report: one table (job | outcome | reason or folder), then jobs needing the user (gaps, `persona_gap`, inferred hiring managers, `recruiter_override`). If this run queued any new questions to `open_questions_path`, say how many and that running the experience builder ("build my experience collection") will ask them, along with its own follow-ups, and update the collection or `absent_experience_path` itself. If the user gave corrections in chat at approval, say they are saved in that posting's `user-answers.md`. Then one next step. For jobs left at PASS (recruiter or hiring-manager), say they can be finalized with the current CV on request. Add a `Sources:` line only if you cited web pages yourself.
 

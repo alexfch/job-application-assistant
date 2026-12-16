@@ -11,7 +11,7 @@ posting_dir: <abs posting folder>                  # from `set` values; every st
 provider: <browser.provider from config>          # browser stages only
 url: <posting url>                                # intake only
 company: <company>   position: <position>         # from `set` values, once known
-Finish with the RESULT block exactly as specified in your instructions.
+Reply with the RESULT block from your instructions and nothing else; details belong in your files.
 ```
 
 Stage-specific additions:
