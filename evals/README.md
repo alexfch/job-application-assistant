@@ -32,7 +32,7 @@ The model is not deterministic. Use `--repeat 3` and read the pass count (for ex
 | `review-responsibility-verbs-passes`, `review-strong-cv-interview` | persona-reviewer | weak CV gets PASS with concerns; strong CV gets INTERVIEW (checks the persona's `## Verdict` rule discriminates the two) |
 | `review-recruiter-title-mismatch` | persona-reviewer (`persona_id: recruiter`) | the recruiter screen runs with no `05-profile.md` (normal for this stage) and flags a title/level mismatch the VP persona reads past on the same CV - proves the recruiter's own fears and `## Verdict` rule actually drive the review, not a generic one |
 | `review-recruiter-uses-job-market-overview` | persona-reviewer (`persona_id: recruiter`) | a 5-month gap with a one-line acknowledgement, reviewed against a `job-market-overview.md` that says up to 8-10 months is currently unremarkable, gets INTERVIEW - proves the overview actually changes the verdict rather than being read and ignored |
-| `tailor-never-invents-team-size` | cv-tailor | asks a team-size question; no number in the draft that is not in the base CV or the collection |
+| `tailor-never-invents-team-size` | cv-tailor | finishes with `status: done` and defers a team-size question in `questions` (it never stops to ask); no number in the draft that is not in the base CV or the collection |
 
 Not covered: the browser stages (intake and live company research), the whole pipeline end to end (including the recruiter-screen -> hiring-manager handoff itself), the approval flow, finalize, and `job-market-researcher`'s own live research (same reason as company research - needs a real web search, not a fixture). Those need a live browser, live search, or a full run; check them by hand on a real posting.
 

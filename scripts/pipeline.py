@@ -49,7 +49,7 @@ import sys
 import tempfile
 from datetime import date, datetime, timedelta, timezone
 
-DEFAULT_STAGES = ["intake", "company", "job_screen", "recruiter_review", "hiring_manager", "profile", "review"]
+DEFAULT_STAGES = ["intake", "job_screen", "company", "recruiter_review", "hiring_manager", "profile", "review"]
 LANE_OF = {
     "intake": "browser",
     "job_screen": "llm",
@@ -685,7 +685,7 @@ def advance_one(state, state_path, result, settings, hold=()):
 
     elif base == "company":
         if extra.get("flags"):
-            meta["flags"] = extra["flags"]
+            meta["flags"] = "; ".join(x for x in (meta.get("flags"), extra["flags"]) if x)
         if gate != "pass":
             if extra.get("blocklisted") == "true":
                 return close()

@@ -9,14 +9,14 @@ It also builds the fact base the tailor uses: the **experience builder** reads y
 ## How a run works
 
 ```
-links ──> intake ──> company screen ──> job screen ──> recruiter screen ──> hiring manager ──> JD profile ──> persona review
-          (browser)   (browser)          (text only)    (your base CV)        (text only)        (fears+DISC)        │
+links ──> intake ──> job screen ──> company screen ──> recruiter screen ──> hiring manager ──> JD profile ──> persona review
+          (browser)  (text only)    (browser)          (your base CV)        (text only)        (fears+DISC)        │
                          │               │                   │                                                     ├─ INTERVIEW ─> finalize (docx, pdf, handoff)
                       gate: skip      gate: skip        ├─ INTERVIEW ─> hiring manager                             └─ PASS ─> tailor (+ your tailoring rules) ─> you approve ─> review again
                                                          └─ PASS ─> tailor ─> you approve ─> screen again
 ```
 
-A company that passes screening continues automatically; one with red flags, or one the screener is unsure about, waits for your decision (proceed or skip) before any posting analysis. The recruiter screen runs on your base CV before the hiring-manager persona ever sees it; only once it reaches INTERVIEW (or you choose to proceed past it) does hiring-manager identification and the persona-specific tailoring loop begin, continuing from whatever draft the recruiter loop produced. Postings flow independently (assembly line): while posting 1 is being reviewed, posting 2 is in company research and posting 3 in intake. The browser stages (intake and company research) share one browser, so they run one at a time; text-only stages run in parallel. A small script (`scripts/pipeline.py`) keeps the ledger and decides what may start next, so scheduling does not depend on the model's memory.
+The job screen runs first: a posting that misses your role preferences is closed before any time is spent researching the employer. A company that passes screening continues automatically; one with red flags, or one the screener is unsure about, waits for your decision (proceed or skip) before any CV work. The recruiter screen runs on your base CV before the hiring-manager persona ever sees it; only once it reaches INTERVIEW (or you choose to proceed past it) does hiring-manager identification and the persona-specific tailoring loop begin, continuing from whatever draft the recruiter loop produced. Postings flow independently (assembly line): while posting 1 is being reviewed, posting 2 is in its job screen or company research and posting 3 in intake. The browser stages (intake and company research) share one browser, so they run one at a time; text-only stages run in parallel. A small script (`scripts/pipeline.py`) keeps the ledger and decides what may start next, so scheduling does not depend on the model's memory.
 
 ## Components
 

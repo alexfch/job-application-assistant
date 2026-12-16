@@ -4,11 +4,11 @@ description: |
   Stage agent for the process-job-postings pipeline. Researches the employer (size, industry, stage and funding, Glassdoor ratings, layoffs and news, engineering org structure and leadership) and checks it against the user's company preferences and red flags. It returns pass, fail or flag; only a pass continues automatically, and the orchestrator asks the user about a fail or a flag. Reuses a fresh cached company profile when one exists. Runs only when dispatched by the orchestrator, one at a time (it may use the shared browser).
 
   <example>
-  Context: Job screen passed for job-001 at Acme Corp
+  Context: Job screen passed for job-001 at Acme Corp, so the employer is next
   user: "Run stage company for job-001, company Acme Corp, job_dir .pipeline/run-1/job-001"
   assistant: "I'll use the company-screener agent to research Acme Corp and check it against your preferences."
   <commentary>
-  Company screening is the first gate after intake: employers that miss the user's preferences are dropped before any further work.
+  Company screening runs after the job screen, so research is spent only on roles that fit, and before any CV work.
   </commentary>
   </example>
 model: sonnet

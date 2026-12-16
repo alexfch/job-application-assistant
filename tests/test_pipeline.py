@@ -34,13 +34,18 @@ class PipelineTests(unittest.TestCase):
         # Nothing else may start until the browser lane frees up.
         self.assertEqual(pipeline.claim_next(self.state), [])
 
+    def to_company(self):
+        """Take job-001 through intake and the job screen, and claim its company stage."""
+        pipeline.claim_next(self.state)
+        pipeline.finish_stage(self.state, "job-001", "intake", "done")
+        pipeline.claim_next(self.state)
+        pipeline.finish_stage(self.state, "job-001", "job_screen", "done")
+        pipeline.claim_next(self.state)
+
     def test_job2_does_not_wait_for_job1_to_finish(self):
         pipeline.claim_next(self.state)                                   # job-001 intake
         pipeline.finish_stage(self.state, "job-001", "intake", "done")
-        # job-001 goes straight to company research and keeps the (single) browser lane busy.
-        self.assertEqual(stages_of(pipeline.claim_next(self.state)), [("job-001", "company")])
-        pipeline.finish_stage(self.state, "job-001", "company", "done")
-        # job-001 moves on (llm lane) while job-002 starts intake (browser lane) - in parallel.
+        # job-001 moves to its job screen (llm lane) while job-002 starts intake (browser lane).
         self.assertEqual(stages_of(pipeline.claim_next(self.state)), [("job-001", "job_screen"), ("job-002", "intake")])
 
     def test_stages_stay_in_order_per_job(self):
@@ -48,14 +53,14 @@ class PipelineTests(unittest.TestCase):
         pipeline.finish_stage(self.state, "job-001", "intake", "done")
         pipeline.claim_next(self.state)
         job = self.state["jobs"]["job-001"]
-        self.assertEqual(pipeline.current_stage(job)["id"], "company")
-        self.assertEqual(job["stages"][2]["status"], "pending")           # job_screen not started early
+        self.assertEqual(pipeline.current_stage(job)["id"], "job_screen")
+        self.assertEqual(job["stages"][2]["status"], "pending")           # company not started early
 
     def test_gate_fail_closes_job_and_skips_rest(self):
         pipeline.claim_next(self.state)
         pipeline.finish_stage(self.state, "job-001", "intake", "done")
         pipeline.claim_next(self.state)
-        pipeline.finish_stage(self.state, "job-001", "company", "gate_fail", "salary below minimum")
+        pipeline.finish_stage(self.state, "job-001", "job_screen", "gate_fail", "salary below minimum")
         job = self.state["jobs"]["job-001"]
         self.assertEqual(job["status"], "closed")
         self.assertIn("salary below minimum", job["closed_reason"])
@@ -65,14 +70,12 @@ class PipelineTests(unittest.TestCase):
             self.assertNotIn("job-001", [p["job"] for p in picked])
 
     def test_reopen_overrides_gate(self):
-        pipeline.claim_next(self.state)
-        pipeline.finish_stage(self.state, "job-001", "intake", "done")
-        pipeline.claim_next(self.state)
+        self.to_company()
         pipeline.finish_stage(self.state, "job-001", "company", "gate_fail", "layoffs")
         pipeline.reopen_job(self.state, "job-001")
         job = self.state["jobs"]["job-001"]
         self.assertEqual(job["status"], "active")
-        self.assertEqual(pipeline.current_stage(job)["id"], "job_screen")
+        self.assertEqual(pipeline.current_stage(job)["id"], "recruiter_review")
 
     def test_llm_lane_limit(self):
         state = pipeline.init_state(["a", "b", "c", "d"], lanes={"llm": 2}, stages=["profile"])
@@ -146,7 +149,7 @@ class RecruiterPhaseTests(unittest.TestCase):
 
     def test_default_order_runs_recruiter_review_before_hiring_manager(self):
         self.assertEqual(pipeline.DEFAULT_STAGES,
-                         ["intake", "company", "job_screen", "recruiter_review",
+                         ["intake", "job_screen", "company", "recruiter_review",
                           "hiring_manager", "profile", "review"])
         self.assertEqual(pipeline.lane_for("recruiter_review"), "llm")
         self.assertEqual(pipeline.lane_for("recruiter_tailor#2"), "llm")
@@ -179,9 +182,9 @@ class RecruiterPhaseTests(unittest.TestCase):
         queued after recruiter_review), appending the recruiter tailoring loop must not let
         hiring_manager jump ahead of it. The single-stage fixture above can't catch this because
         it has nothing queued after recruiter_review to jump ahead."""
-        state = pipeline.init_state(["a"])  # DEFAULT_STAGES: intake, company, job_screen,
+        state = pipeline.init_state(["a"])  # DEFAULT_STAGES: intake, job_screen, company,
         # recruiter_review, hiring_manager, profile, review
-        for stage_id in ("intake", "company", "job_screen", "recruiter_review"):
+        for stage_id in ("intake", "job_screen", "company", "recruiter_review"):
             pipeline.claim_next(state)
             pipeline.finish_stage(state, "job-001", stage_id, "done")
         pipeline.append_stages(state, "job-001", ["recruiter_tailor#2", "recruiter_approval#2", "recruiter_review#2"])
@@ -266,20 +269,24 @@ class CompanyDecisionTests(unittest.TestCase):
         state = pipeline.init_state(["a", "b"])
         pipeline.claim_next(state)
         pipeline.finish_stage(state, "job-001", "intake", "done")
-        pipeline.claim_next(state)                                       # job-001 company (browser)
+        pipeline.claim_next(state)                                       # job-001 job_screen, job-002 intake
+        pipeline.finish_stage(state, "job-001", "job_screen", "done")
+        pipeline.finish_stage(state, "job-002", "intake", "done")
+        pipeline.claim_next(state)                                       # job-001 company, job-002 job_screen
         pipeline.finish_stage(state, "job-001", "company", "needs_input", "layoffs 2 months ago")
-        picked = pipeline.claim_next(state)
+        pipeline.finish_stage(state, "job-002", "job_screen", "done")
         # job-001 is waiting for the user; job-002 is not held up.
-        self.assertEqual(stages_of(picked), [("job-002", "intake")])
+        self.assertEqual(stages_of(pipeline.claim_next(state)), [("job-002", "company")])
         self.assertEqual(pipeline.summarize(state)["blocked"][0]["stage"], "company")
-        # User chooses to proceed: stage completes, job-001 moves on to the job screen.
+        # User chooses to proceed: stage completes, job-001 moves on to the recruiter screen.
         pipeline.finish_stage(state, "job-001", "company", "done", "user chose to proceed")
-        self.assertEqual(stages_of(pipeline.claim_next(state)), [("job-001", "job_screen")])
+        self.assertEqual(stages_of(pipeline.claim_next(state)), [("job-001", "recruiter_review")])
 
     def test_user_skip_closes_job(self):
         state = pipeline.init_state(["a"])
-        pipeline.claim_next(state)
-        pipeline.finish_stage(state, "job-001", "intake", "done")
+        for stage_id in ("intake", "job_screen"):
+            pipeline.claim_next(state)
+            pipeline.finish_stage(state, "job-001", stage_id, "done")
         pipeline.claim_next(state)
         pipeline.finish_stage(state, "job-001", "company", "needs_input", "red flags")
         pipeline.finish_stage(state, "job-001", "company", "gate_fail", "user decision: skip")
@@ -391,8 +398,8 @@ class AdvanceTests(unittest.TestCase):
 
     def to_recruiter(self):
         self.intake()
-        self.step("company", gate="pass")
-        return self.step("job_screen", gate="pass")
+        self.step("job_screen", gate="pass")
+        return self.step("company", gate="pass")
 
     def to_review(self):
         self.to_recruiter()
@@ -420,7 +427,7 @@ class AdvanceTests(unittest.TestCase):
         meta = self.job()["meta"]
         self.assertEqual(meta["position"], "EM; Payments")
         self.assertTrue(os.path.exists(meta["handoff_file"]))
-        self.assertEqual([t["stage"] for t in out["start"]], ["company"])
+        self.assertEqual([t["stage"] for t in out["start"]], ["job_screen"])
 
     def test_duplicate_intake_closes_the_job(self):
         pipeline.posting_folder(self.ws, "Acme", "EM; Payments", "https://x/0",
@@ -440,6 +447,7 @@ class AdvanceTests(unittest.TestCase):
             with self.subTest(gate=gate):
                 self.setUp()
                 self.intake()
+                self.step("job_screen", gate="pass")
                 out = self.step("company", gate=gate, extra="blocklisted=false; flags=layoffs; churn")
                 self.assertEqual(out["attention"][0]["kind"], "company_decision")
                 self.assertEqual(out["start"], [])
@@ -448,21 +456,30 @@ class AdvanceTests(unittest.TestCase):
 
     def test_blocklisted_company_closes_without_asking(self):
         self.intake()
+        self.step("job_screen", gate="pass")
         out = self.step("company", gate="fail", extra="blocklisted=true")
         self.assertNotIn("attention", out)
         self.assertEqual(self.job()["status"], "closed")
 
-    def test_job_screen_fail_closes_and_flag_continues(self):
+    def test_job_screen_flag_continues_to_company_research(self):
         self.intake()
-        self.step("company", gate="pass")
         out = self.step("job_screen", gate="flag", extra="flags=no salary")
-        self.assertEqual(out["start"][0]["stage"], "recruiter_review")
+        self.assertEqual(out["start"][0]["stage"], "company")
         self.assertEqual(self.job()["meta"]["flags"], "no salary")
-        self.setUp()
+
+    def test_job_screen_fail_closes_before_any_company_research(self):
         self.intake()
-        self.step("company", gate="pass")
-        self.step("job_screen", gate="fail")
-        self.assertEqual(self.job()["status"], "closed")
+        out = self.step("job_screen", gate="fail")
+        self.assertEqual(out["start"], [])
+        company = pipeline.find_stage(self.job(), "company")
+        self.assertEqual(company["status"], "skipped")
+        self.assertNotIn("started", company)
+
+    def test_company_flags_are_added_to_job_screen_flags(self):
+        self.intake()
+        self.step("job_screen", gate="flag", extra="flags=no salary")
+        self.step("company", gate="flag", extra="blocklisted=false; flags=layoffs")
+        self.assertEqual(self.job()["meta"]["flags"], "no salary; layoffs")
 
     def test_recruiter_interview_continues_to_hiring_manager(self):
         self.to_recruiter()
@@ -595,7 +612,7 @@ class AdvanceTests(unittest.TestCase):
         block = result_block("job-001", "intake", gate="pass", extra="company=Acme; position=EM")
         with mock.patch("sys.stdin", io.StringIO(block)), contextlib.redirect_stdout(out):
             pipeline.main(["advance", "--state", path])
-        self.assertEqual(json.loads(out.getvalue())["start"][0]["stage"], "company")
+        self.assertEqual(json.loads(out.getvalue())["start"][0]["stage"], "job_screen")
         self.assertEqual(pipeline.load(path)["settings"]["max_rounds"], 5)
 
 

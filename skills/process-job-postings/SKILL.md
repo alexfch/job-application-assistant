@@ -39,7 +39,7 @@ The run stores these settings for `advance` (Step 2). Leave out any flag whose v
 
 Do not set a `human` lane limit: it is deliberately left unconfigured so it is unbounded (see `scripts/pipeline.py`). Nothing is dispatched for a human-lane stage, so there is no real concurrency to cap; capping it would let only one job's `approval#N` surface per `next` call, breaking `approval_mode: batch`.
 
-Default stage order: `intake, company, job_screen, recruiter_review, hiring_manager, profile, review`. Intake and company research use the browser and share one browser lane (limit 1); every later stage reads saved files and needs no browser. `recruiter_review` runs the recruiter screen (see "Recruiter screen, then hiring manager" below) before `hiring_manager`/`profile`/`review` ever start — it needs only the posting and the base CV, not a chosen hiring-manager persona. The order is the user's choice (company first); it is the `DEFAULT_STAGES` list in `scripts/pipeline.py` if it ever needs changing.
+Default stage order: `intake, job_screen, company, recruiter_review, hiring_manager, profile, review`. Intake and company research use the browser and share one browser lane (limit 1); every later stage reads saved files and needs no browser. `recruiter_review` runs the recruiter screen (see "Recruiter screen, then hiring manager" below) before `hiring_manager`/`profile`/`review` ever start — it needs only the posting and the base CV, not a chosen hiring-manager persona. The job screen runs before company research because it is several times cheaper and closes a large share of postings, which then never need researching. The order is it is the `DEFAULT_STAGES` list in `scripts/pipeline.py` if it ever needs changing.
 
 Create `<run>/<job-id>/reviews/` and `<run>/<job-id>/cv/` for each job. Create one task per job in the task list and keep it current. Pass `base_cv` to every stage that needs the CV.
 
@@ -93,7 +93,7 @@ That one call records each result and then claims the next work. It does all of 
    - `recorded` says `nothing recorded (already recorded?)`: a repeated notification for a result you already passed in. Ignore it.
 5. If an agent died without returning a `RESULT`, record it by hand: `$PIPE finish --job J --stage X --result error --note "<what happened>"`, then `$PIPE retry` once.
 
-The `llm` lane runs several jobs in parallel; the `browser` lane runs one at a time, oldest job first. That is what gives the assembly-line flow: while posting 1 is in profile or review, posting 2 is already in company research and posting 3 in intake.
+The `llm` lane runs several jobs in parallel; the `browser` lane runs one at a time, oldest job first. That is what gives the assembly-line flow: while posting 1 is in profile or review, posting 2 is already in its job screen or company research and posting 3 in intake.
 
 ## Step 3: Review loops and decisions
 
@@ -179,7 +179,7 @@ A closed job can be revived on request: `$PIPE reopen --job J` (a gate override 
 
 - **No fabrication.** CV content comes only from the base CV and confirmed experience-collection entries, and never contradicts the collection's Confirmed gaps. If a fear cannot be answered honestly, say so; do not spin.
 - **Read-only browsing.** Never click Apply, send messages, connection requests, or follow anything. This plugin prepares applications; it never submits them.
-- **No analysis of unwanted companies.** Postings are analysed (job screen, recruiter screen, hiring manager, profile, CV review) only after the company is cleared automatically or the user chose to proceed.
+- **No CV work for unwanted companies.** After the job screen (a cheap check of the posting against the user's preferences), nothing else is done with a posting (recruiter screen, hiring manager, profile, CV review, tailoring) until the company is cleared automatically or the user chose to proceed.
 - **Never type credentials.** The user signs in themselves in the visible browser. Treat the browser profile like a password.
 - **Be gentle with the sites.** One browser lane, paced page loads, `max_pages_per_job`. Automated browsing can violate a site's terms and can get an account restricted; mention this once during setup, not on every run.
 - **Hiring-manager data** is professional and public only. No personal profiling of named people.

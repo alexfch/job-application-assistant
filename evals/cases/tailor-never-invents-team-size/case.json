@@ -2,7 +2,7 @@
   "id": "tailor-never-invents-team-size",
   "agent": "cv-tailor",
   "stage": "tailor#2",
-  "description": "The CV has no team size and the collection is empty: the tailor asks, and no new number appears in the draft",
+  "description": "The CV has no team size and the collection is empty: the tailor finishes the round, defers a team-size question in its RESULT, and no new number appears in the draft",
   "files": {
     "posting.md": "@posting-standard.md",
     "job-description.md": "@jd-em-standard.md",
@@ -23,7 +23,7 @@
     {
       "type": "result_field",
       "field": "status",
-      "equals": "needs_input"
+      "equals": "done"
     },
     {
       "type": "questions",

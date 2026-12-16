@@ -8,7 +8,7 @@ description: |
   user: "Run stage job_screen for job-004, job_dir .pipeline/run-1/job-004"
   assistant: "I'll use the job-screener agent to check this posting against your preferences."
   <commentary>
-  Text-only gate that runs after the company screen, on the posting text already captured at intake.
+  Cheap text-only gate that runs right after intake and before company research, on the posting text already captured.
   </commentary>
   </example>
 model: sonnet
