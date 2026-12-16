@@ -128,6 +128,28 @@ class DeleteInsertTests(Base):
         cv.apply_edits(self.path, [{"after": 1, "old": "Delivery", "insert": "Quality: halved escaped defects"}])
         self.assertEqual(self.runs_of(2), [("Quality:", True), (" halved escaped defects", False)])
 
+    def test_bold_lead_in_copied_from_a_labelled_bullet(self):
+        cv.apply_edits(self.path, [{"after": 1, "old": "Delivery", "insert": "**Halved escaped defects** by moving tests earlier"}])
+        self.assertEqual(self.runs_of(2), [("Halved escaped defects", True), (" by moving tests earlier", False)])
+        self.assertIn("[2] * Halved escaped defects by moving tests earlier", cv.dump(self.path))
+
+    def test_bold_lead_in_after_a_bullet_with_no_bold_at_all(self):
+        cv.apply_edits(self.path, [{"after": 3, "old": "Hired", "insert": "**Grew two leads** through coaching"}])
+        self.assertEqual(self.runs_of(4), [("Grew two leads", True), (" through coaching", False)])
+
+    def test_bold_in_the_middle(self):
+        cv.apply_edits(self.path, [{"after": 1, "old": "Delivery", "insert": "Saved **$1M** for clients"}])
+        self.assertEqual(self.runs_of(2), [("Saved ", False), ("$1M", True), (" for clients", False)])
+
+    def test_unclosed_bold_marker_changes_nothing(self):
+        with self.assertRaisesRegex(cv.CvError, "never closed"):
+            cv.apply_edits(self.path, [{"after": 1, "old": "Delivery", "insert": "**Oops no end"}])
+        self.assertEqual(len(self.texts()), 4)
+
+    def test_bold_marker_in_a_rewording_is_refused(self):
+        with self.assertRaisesRegex(cv.CvError, "only in `insert`"):
+            cv.apply_edits(self.path, [{"p": 3, "old": "six", "new": "**six**"}])
+
     def test_two_inserts_after_the_same_paragraph_keep_their_order(self):
         cv.apply_edits(self.path, [{"after": 0, "old": "Jane", "insert": "one"}, {"after": 0, "old": "Jane", "insert": "two"}])
         self.assertEqual(self.texts()[:3], ["Jane Doe", "one", "two"])
@@ -212,6 +234,32 @@ class StructureTests(Base):
         original = self.shape('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' + hdr)
         self.assertEqual(original, self.shape("<?xml version='1.0' encoding='utf-8'?>" + hdr))
         self.assertNotEqual(original, self.shape(hdr.replace("Jane", "John")))
+
+
+class DocumentedInvocationTests(Base):
+    """The agent and the skill tell the model how to call the scripts; run that text for real."""
+
+    def definition(self, path, name):
+        import re
+        with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
+            return re.search(r"`(%s\(\) \{ [^`]+ \})`" % name, fh.read()).group(1)
+
+    def check_in_shells(self, definition, call):
+        import subprocess
+        shells = [s for s in ("zsh", "bash") if shutil.which(s)]
+        self.assertTrue(shells)
+        for shell in shells:
+            with self.subTest(shell=shell):
+                out = subprocess.run([shell, "-c", definition + "\n" + call], capture_output=True, text=True)
+                self.assertEqual(out.returncode, 0, out.stderr)
+
+    def test_cv_definition(self):
+        definition = self.definition("agents/cv-tailor.md", "cv").replace("${CLAUDE_PLUGIN_ROOT}", ROOT)
+        self.check_in_shells(definition, 'cv dump "%s"' % self.path)
+
+    def test_pipe_definition(self):
+        definition = self.definition("skills/process-job-postings/SKILL.md", "pipe").replace("<plugin>", ROOT)
+        self.check_in_shells(definition, "pipe --help")
 
 
 TOOLS = all(shutil.which(t) for t in ("soffice", "pdfinfo", "pdftotext", "pdffonts", "pdftoppm"))

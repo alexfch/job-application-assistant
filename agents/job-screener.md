@@ -1,14 +1,14 @@
 ---
 name: job-screener
 description: |
-  Stage agent for the process-job-postings pipeline. Evaluates one captured job posting against the user's role preferences (title, seniority, work mode, location, working hours, compensation, team shape, deal-breakers) and stated knock-out requirements, then returns a pass, fail or flag gate. Uses no browser. Runs only when dispatched by the orchestrator.
+  Stage agent for the process-job-postings pipeline. Evaluates one captured job posting against the user's role preferences (title, seniority, work mode, location, working hours, compensation, team shape, deal-breakers) and stated knock-out requirements, then returns a pass, fail or flag gate. Uses no browser. Normally the posting-intake agent follows these instructions itself right after capturing a posting; this agent runs when that did not happen. Runs only when dispatched by the orchestrator.
 
   <example>
   Context: Intake finished for job-004
   user: "Run stage job_screen for job-004, job_dir .pipeline/run-1/job-004"
   assistant: "I'll use the job-screener agent to check this posting against your preferences."
   <commentary>
-  Cheap text-only gate that runs right after intake and before company research, on the posting text already captured.
+  Cheap text-only gate between intake and company research, on the posting text already captured.
   </commentary>
   </example>
 model: sonnet

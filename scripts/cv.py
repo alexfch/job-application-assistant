@@ -12,7 +12,8 @@
         `old` in a replacement is the whole paragraph or any part of it that occurs once. Only the
         words that differ are touched, so bold labels and other run formatting stay as they are.
         In a delete or insert, `old` only confirms the number: any unique part of that paragraph.
-        A new paragraph copies the formatting of paragraph `after`.
+        A new paragraph copies the formatting of paragraph `after`. To give it bold text, mark that
+        text with ** as in Markdown: "insert": "**Quality:** halved escaped defects".
   check CV.docx --base BASE.docx [--max-pages 2] [--images DIR]
         render with LibreOffice and report, against the base CV: page count and room left on the
         last page, fonts, structure, tracked changes and comments, and every changed paragraph
@@ -204,6 +205,60 @@ def clone_with_text(paragraph, text):
     return new
 
 
+def is_bold(run):
+    for node in run.getElementsByTagName("w:b"):
+        if node.parentNode.tagName == "w:rPr" and node.parentNode.parentNode is run:
+            return node.getAttribute("w:val") not in ("0", "false", "off")
+    return False
+
+
+def formatted_run(donor, text, bold):
+    """A new run holding text, formatted like donor, with bold set as asked."""
+    doc = donor.ownerDocument
+    run = doc.createElement("w:r")
+    props = next((c for c in donor.childNodes if getattr(c, "tagName", None) == "w:rPr"), None)
+    props = props.cloneNode(deep=True) if props is not None else doc.createElement("w:rPr")
+    if is_bold(donor) != bold:
+        for child in [c for c in props.childNodes if getattr(c, "tagName", None) in ("w:b", "w:bCs")]:
+            props.removeChild(child)
+        if bold:  # the schema wants w:b right after the style and font elements
+            after = [c for c in props.childNodes if getattr(c, "tagName", None) not in ("w:rStyle", "w:rFonts")]
+            for tag in ("w:b", "w:bCs"):
+                props.insertBefore(doc.createElement(tag), after[0] if after else None)
+    if props.childNodes:
+        run.appendChild(props)
+    node = doc.createElement("w:t")
+    run.appendChild(node)
+    set_node_text(node, text)
+    node.setAttribute("xml:space", "preserve")
+    return run
+
+
+def clone_with_markup(paragraph, text):
+    """A copy of paragraph that says text, where **marked** parts are bold and the rest is not."""
+    parts = text.split("**")
+    if len(parts) % 2 == 0:
+        raise CvError("`insert` has a ** that is never closed: %s" % text)
+    new = clone_with_text(paragraph, "-")
+    replaced = [n for n, _ in pieces(new)]
+    runs = [n.parentNode for n in replaced if n.tagName == "w:t"]
+    donors = {}
+    originals = [(n.parentNode, t) for n, t in pieces(paragraph) if n.tagName == "w:t" and t.strip()]
+    for run, run_text in sorted(originals, key=lambda item: len(item[1])):
+        donors[is_bold(run)] = run  # longest run of each kind wins
+    fallback = max(originals, key=lambda item: len(item[1]))[0]
+    anchor = runs[0]
+    while anchor.parentNode is not new:  # a run inside a hyperlink or similar
+        anchor = anchor.parentNode
+    for index, part in enumerate(parts):
+        if part:
+            bold = index % 2 == 1
+            new.insertBefore(formatted_run(donors.get(bold, fallback), part, bold), anchor)
+    for node in replaced:
+        node.parentNode.removeChild(node)
+    return new
+
+
 def fallback_twin(doc, paragraph):
     if not inside(paragraph, "mc:Choice"):
         return None
@@ -230,7 +285,8 @@ def apply_edits(path, edits):
                 anchor = target
                 while getattr(anchor.nextSibling, "_cv_inserted_after", None) is target:
                     anchor = anchor.nextSibling
-                new = clone_with_text(target, edit["insert"])
+                make = clone_with_markup if "**" in edit["insert"] else clone_with_text
+                new = make(target, edit["insert"])
                 new._cv_inserted_after = target
                 target.parentNode.insertBefore(new, anchor.nextSibling)
                 report.append("new after [%d]: %s" % (index, edit["insert"]))
@@ -244,6 +300,9 @@ def apply_edits(path, edits):
                 report.append("deleted [%d]: %s" % (index, text_of(target)))
                 parent.removeChild(target)
             else:
+                if "**" in edit["new"]:
+                    raise CvError("** marks bold only in `insert`. A rewording keeps the formatting of the words it replaces; "
+                                  "to change what is bold, delete the paragraph and insert it again")
                 twin = fallback_twin(doc, target)
                 replace_in(target, old, edit["new"])
                 if twin is not None:

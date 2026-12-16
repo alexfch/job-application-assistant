@@ -1,6 +1,6 @@
 # Stage prompts
 
-Send each agent a prompt built from this template. Use the real values from the ledger (`$PIPE next` output) and the workspace. Always use absolute paths.
+Send each agent a prompt built from this template. Use the real values from the ledger (`pipe next` output) and the workspace. Always use absolute paths.
 
 ```
 Run stage <stage> for <job_id>.
@@ -11,14 +11,14 @@ posting_dir: <abs posting folder>                  # from `set` values; every st
 provider: <browser.provider from config>          # browser stages only
 url: <posting url>                                # intake only
 company: <company>   position: <position>         # from `set` values, once known
-Reply with the RESULT block from your instructions and nothing else; details belong in your files.
+Reply with the RESULT block(s) from your instructions and nothing else; details belong in your files.
 ```
 
 Stage-specific additions:
 
 | Stage | Add |
 |---|---|
-| `intake` | `url` |
+| `intake` | `url`, and `screening_rules: <path>` when the claimed task has one (copy it as printed) |
 | `company` | `company` |
 | `recruiter_review` / `recruiter_review#N` | `persona_id: recruiter`, `persona_file:` resolve `<workspace>/personas/recruiter.md`, else `${CLAUDE_PLUGIN_ROOT}/personas/recruiter.md` (locate with Glob if the variable is not expanded) — `recruiter` is chosen by id directly, never through `hiring-manager-identifier`'s resolution order, since it runs before that stage; `round: <N>`, `cv_path:` `<job_dir>/cv/draft-cv.<ext>` if it already exists, otherwise `base_cv` |
 | `hiring_manager` | `company` |

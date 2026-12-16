@@ -66,6 +66,8 @@ LANE_OF = {
     "finalize": "llm",
 }
 DEFAULT_LANES = {"browser": 1, "llm": 4}
+# The intake agent also runs the job screen, following these instructions (see claim_next).
+SCREENING_RULES = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "agents", "job-screener.md")
 # "human" (approval) is intentionally absent: a lane with no configured limit is unbounded
 # (see claim_next), so every job waiting on the user surfaces in the same `next` call.
 TERMINAL_OK = ("done", "skipped")
@@ -159,8 +161,16 @@ def claim_next(state):
         stage["status"] = "running"
         stage["started"] = now()
         usage[stage["lane"]] = usage.get(stage["lane"], 0) + 1
-        picked.append({"job": job_id, "stage": stage["id"], "lane": stage["lane"], "url": job["url"], "meta": job["meta"]})
+        task = {"job": job_id, "stage": stage["id"], "lane": stage["lane"], "url": job["url"], "meta": job["meta"]}
+        if stage["id"] == "intake" and screen_follows(job):
+            task["screening_rules"] = SCREENING_RULES
+        picked.append(task)
     return picked
+
+
+def screen_follows(job):
+    later = [s for s in job["stages"] if s["status"] not in TERMINAL_OK and s["id"] != "intake"]
+    return bool(later) and later[0]["id"] == "job_screen" and later[0]["status"] == "pending"
 
 
 def finish_stage(state, job_id, stage_id, result, note=""):
@@ -453,7 +463,8 @@ def posting_folder(workspace, company, position, url, from_dir, window_days=60, 
     name = base if taken == 0 else "%s %d" % (base, taken + 1)
     pdir = os.path.join(cdir, name)
     os.makedirs(pdir)
-    for fname in ("posting.md", "job-description.md"):
+    # The screening summary is here when intake ran the job screen too: the folder did not exist yet.
+    for fname in ("posting.md", "job-description.md", "job-screening-summary.md"):
         src = os.path.join(from_dir, fname)
         if os.path.exists(src):
             shutil.copyfile(src, os.path.join(pdir, fname))
@@ -619,6 +630,12 @@ def advance_one(state, state_path, result, settings, hold=()):
     accepted = STAGE_ALIASES.get(reported, {reported})
     stage = next((s for s in job["stages"]
                   if s["status"] == "running" and s["lane"] != "human" and s["id"].split("#")[0] in accepted), None)
+    if stage is None and reported == "job_screen" and result.get("status") == "done" and job["status"] == "active":
+        # The second block from an intake agent that ran the screen: nobody claimed this stage.
+        upcoming = current_stage(job)
+        if upcoming is not None and upcoming["id"] == "job_screen" and upcoming["status"] == "pending":
+            stage = upcoming
+            stage["status"], stage["started"] = "running", now()
     if stage is None:
         return "%s %s: no running stage matches, nothing recorded (already recorded?)" % (job_id, reported), None
     stage_id = stage["id"]

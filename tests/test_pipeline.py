@@ -493,6 +493,57 @@ class AdvanceTests(unittest.TestCase):
         self.assertEqual(company["status"], "skipped")
         self.assertNotIn("started", company)
 
+    def combined(self, gate, extra="", summary="screened", intake_gate="pass"):
+        text = (result_block("job-001", "intake", gate=intake_gate, extra="company=Acme; position=EM") +
+                result_block("job-001", "job_screen", gate=gate, extra=extra, summary=summary))
+        return pipeline.advance(self.state, self.path, text, self.settings)
+
+    def test_intake_is_given_the_screening_rules(self):
+        [task] = pipeline.claim_next(pipeline.init_state(["https://x/1"]))
+        self.assertEqual(task["screening_rules"], os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "agents", "job-screener.md"))
+        self.assertTrue(os.path.isfile(task["screening_rules"]))
+
+    def test_intake_gets_no_screening_rules_when_the_job_screen_is_off(self):
+        [task] = pipeline.claim_next(pipeline.init_state(["https://x/1"], stages=["intake", "company"]))
+        self.assertNotIn("screening_rules", task)
+
+    def test_intake_and_screen_in_one_reply_go_straight_to_company_research(self):
+        out = self.combined("pass")
+        self.assertEqual([t["stage"] for t in out["start"]], ["company"])
+        self.assertEqual(pipeline.find_stage(self.job(), "job_screen")["result"], "done")
+
+    def test_intake_and_failing_screen_in_one_reply_close_the_job(self):
+        out = self.combined("fail", summary="US full-time only")
+        self.assertTrue(out["all_finished"])
+        self.assertEqual(self.job()["closed_reason"], "job_screen: US full-time only")
+        self.assertIn("outcome: skipped:job_screen", self.read("tailored-resumes", "Acme", "EM", "handoff.md"))
+        self.assertIn("skipped:job_screen", self.read("tailored-resumes", "tracker.csv"))
+
+    def test_screen_flags_from_a_combined_reply_are_kept(self):
+        self.combined("flag", extra="flags=no salary")
+        self.assertEqual(self.job()["meta"]["flags"], "no salary")
+
+    def test_screening_summary_written_by_intake_reaches_the_posting_folder(self):
+        with open(os.path.join(self.ws, ".pipeline", "run", "job-001", "job-screening-summary.md"), "w") as fh:
+            fh.write("pass: title and location fit")
+        self.combined("pass")
+        self.assertEqual(self.read("tailored-resumes", "Acme", "EM", "job-screening-summary.md"), "pass: title and location fit")
+
+    def test_intake_reply_without_a_screen_block_falls_back_to_the_screener_agent(self):
+        out = self.intake(gate="pass")
+        self.assertEqual([t["stage"] for t in out["start"]], ["job_screen"])
+        self.assertEqual(pipeline.find_stage(self.job(), "job_screen")["status"], "running")
+
+    def test_screen_block_is_ignored_when_intake_closed_the_posting(self):
+        self.combined("pass", intake_gate="fail")
+        self.assertTrue(self.job()["closed_reason"].startswith("intake:"))
+        self.assertNotEqual(pipeline.find_stage(self.job(), "job_screen")["result"], "done")
+
+    def test_screen_block_is_ignored_for_a_duplicate(self):
+        pipeline.posting_folder(self.ws, "Acme", "EM", "https://x/0", os.path.join(self.ws, ".pipeline", "run", "job-001"))
+        self.combined("pass")
+        self.assertIn("duplicate of", self.job()["closed_reason"])
+
     def test_company_flags_are_added_to_job_screen_flags(self):
         self.intake()
         self.step("job_screen", gate="flag", extra="flags=no salary")
