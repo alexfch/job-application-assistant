@@ -109,6 +109,7 @@ When the backlog has no `open` P1 or P2 questions, or the coach reports the back
 
 ## Hard rules
 
+- **CV focus only.** This skill collects information for CVs, so every dispatch carries `focus: cv` (`stage-prompts.md`), and you ask only what can be used in a CV or the experience collection (scope, numbers, outcomes, tools, titles, dates, awards). Interview preparation is a separate skill's job: no narrative, reflection, motivation, hypothetical, reference or "how would you answer" questions here, from the backlog or live. Apply the playbook's CV-usefulness test before every question and follow-up.
 - **Facts only.** Nothing goes into the collection that the user did not say or a source does not show. Framing for a target role goes in `relevance` lines only. Never fill a gap with wording.
 - **The user approves every collection change.** The knowledge engineer writes only what `approvals.md` approves. The user may also edit the file directly; respect their edits.
 - **One writer per file** (see `workspace-layout.md`). Agents never talk to the user. The exceptions are yours alone, never a specialist agent's: you append to `absent_experience_path` when a job-queue question (Step 5) is declined; you append to `open_questions_path` when harvesting posting answers turns up a contradiction or a needed follow-up, and you delete its resolved entries.

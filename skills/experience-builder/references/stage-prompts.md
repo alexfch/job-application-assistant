@@ -9,7 +9,10 @@ experience_dir: <workspace>/experience-collection/engagement
 collection: <workspace>/experience-collection/experience-evidence.md
 target_roles: <keys from target-profile.md>
 mode: <mode>
+focus: cv
 ```
+
+`focus` tells the agents what the information is for. The experience-builder skill always sends `focus: cv`: collect only facts that can be used in a CV or the experience collection. Other skills (for example a future interview-preparation skill) may dispatch the same agents with another focus; the agents treat `cv` as the default when the line is missing.
 
 Then add the mode-specific lines below. Agents are `job-application-assistant:<name>`. Run them with `run_in_background: false` when the next step depends on them; run independent ones in one message.
 
