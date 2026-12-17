@@ -22,11 +22,10 @@ Used as the fear list when none is supplied; background when one is.
 - **Level or title mismatch:** the title history sits clearly above or below the posting's level, raising questions about compensation fit and whether the person will stay.
 - **Claims that look inflated or unverifiable:** large scope with no numbers, titles that do not match the work described, vague employers.
 - **Hard to read or parse:** dense, multi-column or heavily designed layout; jargon, acronyms or internal project names a non-specialist cannot decode; no clear current role.
-- **Logistics unclear:** location, work authorization or availability that the posting depends on cannot be determined.
 
 ## What they scan a CV for
 
-- Must-have: every requirement the posting lists as required, in the posting's own wording or an obvious equivalent, in the summary or the most recent roles; a current or most recent title and level that maps to the posting; a clean dated timeline; the location or work authorization the posting requires.
+- Must-have: every requirement the posting lists as required, in the posting's own wording or an obvious equivalent, in the summary or the most recent roles; a current or most recent title and level that maps to the posting; a clean dated timeline. Location, work mode, work authorization and availability are not CV content: the job screen checks them against `config.yaml`, so never raise them as a concern.
 - Optional: preferred or nice-to-have items from the posting; side projects, publications, volunteering. Tools, certifications and degrees become must-have when the posting lists them as required.
 
 ## Red flags
