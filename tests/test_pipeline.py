@@ -625,6 +625,19 @@ class AdvanceTests(unittest.TestCase):
         self.assertIn("- source: job-001 (Acme · EM; Payments)", text)
         self.assertIn("- evidence_needed: amount", text)
 
+    def test_questions_are_queued_with_their_search_proof(self):
+        self.to_recruiter()
+        self.step("recruiter_review", extra="verdict=PASS")
+        self.step("tailor", tail="questions:\n"
+                  "1. Sprint planning at Beta too? | concern=1 | evidence_needed=cadence | verdict=partial"
+                  " | searched=sprint planning, Scrum | checked=EXP-033, EXP-012\n"
+                  "2. Budget? | concern=2 | evidence_needed=amount")
+        text = self.read("experience-collection", "open-interview-questions.md")
+        first, second = text.split("- question: Sprint planning at Beta too?")[1].split("- question: Budget?")
+        self.assertIn("- evidence_needed: cadence\n- verdict: partial\n- searched: sprint planning, Scrum\n"
+                      "- checked: EXP-033, EXP-012", first)
+        self.assertNotIn("- searched:", second)
+
     def test_missing_questions_file_is_created_from_the_template(self):
         self.to_recruiter()
         self.step("recruiter_review", extra="verdict=PASS")

@@ -567,7 +567,7 @@ def parse_results(text):
         item = re.match(r"\d+[.)]\s+(.*)", line)
         if item:
             if section == "questions":
-                parts = re.split(r"\s*\|\s*(?=(?:concern|evidence_needed)=)", item.group(1))
+                parts = re.split(r"\s*\|\s*(?=(?:concern|evidence_needed|verdict|searched|checked)=)", item.group(1))
                 question = {"question": parts[0]}
                 for part in parts[1:]:
                     key, _, value = part.partition("=")
@@ -618,6 +618,10 @@ def queue_questions(path, job_id, job, questions, today=None):
                  % (number, today.isoformat(), job_id.replace("job-", "", 1), job["meta"].get("company", "unknown"),
                     job["meta"].get("position", "unknown"), question["question"],
                     question.get("evidence_needed", "not specified")))
+        # Proof that the collection was searched first; absent from questions in the older format.
+        for field in ("verdict", "searched", "checked"):
+            if question.get(field):
+                text += "\n- %s: %s" % (field, question[field])
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(text + "\n")
 

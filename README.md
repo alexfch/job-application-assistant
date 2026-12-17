@@ -32,6 +32,7 @@ The job screen runs first, by the same agent that captures the posting: a postin
 | Agent | `job-market-researcher` | Once per workspace (not per job), every `job_market_overview.refresh_months` (default 6): researches current hiring-market conditions for your country/function/seniority and writes `job-market-overview.md`, which the recruiter persona uses to judge CV gaps and tenure against real conditions |
 | Agents | `xb-resume-writer`, `xb-engineering-leader`, `xb-career-coach`, `xb-knowledge-engineer` | The experience team: fact extraction, competency mapping, interview planning, collection writing |
 | Script | `scripts/migrate_workspace.py` | Moves a workspace from the flat layout used before 0.7.0 to the current one (preview first, `--apply` to move) |
+| Script | `scripts/experience.py` | Full-text search over `experience-evidence.md` for the CV tailor, plus its Confirmed gaps |
 | Script | `scripts/validate_experience.py` | Checks `experience-evidence.md` against its format |
 | Data | `personas/` | `recruiter` (fixed first phase), `vp-of-engineering`, `director-of-engineering`, `cto`, `pmo-director`, plus a template |
 | Data | `schemas/config.schema.json` | Validates your `config.yaml` |

@@ -12,6 +12,9 @@ This file is a holding pen, not a record: once a question is answered it is dele
 - question: the concern or fear, as cv-tailor would have asked it, or the contradiction/follow-up the experience builder found
 - evidence_needed: what fact or evidence shape would answer it
 - tags: [people-management, delivery, incident, technical-decision, ambiguity, budget, cross-functional, quality, process]
+- verdict: partial | not_found (added by cv-tailor: whether part of the answer is already on file)
+- searched: the terms cv-tailor searched the collection for (added by cv-tailor)
+- checked: the closest collection items it read, or none (added by cv-tailor)
 ```
 
 ## Entries

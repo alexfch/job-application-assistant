@@ -1,6 +1,6 @@
 # Experience collection format (schema 2)
 
-`experience-evidence.md` is the only file the tailoring pipeline reads for facts beyond the base CV. It is designed for a CV tailor to scan fast and quote safely:
+`experience-evidence.md` is the only file the tailoring pipeline reads for facts beyond the base CV. It is designed for a CV tailor to search and quote safely:
 
 - every item has a stable ID the tailor can cite;
 - facts and framing are kept apart: `situation`, `action`, `result` and `scope` are plain facts; `relevance` lines explain why they matter for each target role;
